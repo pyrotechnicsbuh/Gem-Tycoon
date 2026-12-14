@@ -9061,6 +9061,7 @@ SNOW.WipeSave = function(key,spent)
 					StashRobux = p.StashRobux,                 -- Robux stash pallet
 					PermanentGear = p.PermanentGear,           -- Starter Pack's Fusion Coil
 					StarterBought = p.StarterBought,           -- so it isn't offered again
+					GemPackReceipts = p.GemPackReceipts,
 					DonationReceipts = p.DonationReceipts,
 					ProductRobux = p.ProductRobux,
 					RobuxSpent = math.max(p.RobuxSpent or 0,spent or 0),                 -- Top Donators board
@@ -9333,6 +9334,7 @@ local function savePlayer(player, leaving)
 		Plot = plot and serializePlot(plot) or savedPlot[player],
 	}
 	data.Profile.PendingCrates=table.clone(data.Profile.PendingCrates or {})
+	data.Profile.GemPackReceipts=table.clone(data.Profile.GemPackReceipts or {})
 	data.Profile.AdReceipts=table.clone(data.Profile.AdReceipts or {})
 	-- Physical Store slots are rebuilt from the queue. Never save a second copy.
 	data.Profile.StoreMythics=table.clone(data.Profile.StoreMythics or {})
@@ -9357,6 +9359,10 @@ local function savePlayer(player, leaving)
 					if not data.Profile.StoreMythicReceipts[key] then return nil end
 				end
 				if (old.Profile.LoginCount or 0)>(data.Profile.LoginCount or 0) then return nil end
+				-- An older autosave must never undo a confirmed Gem purchase.
+				for id in pairs(old.Profile.GemPackReceipts or {}) do
+					if not data.Profile.GemPackReceipts[id] then return nil end
+				end
 				-- Do not overwrite a newer ad payout with a save started before the receipt.
 				for id in pairs(old.Profile.AdReceipts or {}) do
 					if not data.Profile.AdReceipts[id] then return nil end
@@ -9453,6 +9459,26 @@ MarketplaceService.PromptProductPurchaseFinished:Connect(function(uid,id,bought)
 	end
 end)
 
+-- A repeat purchase has a new PurchaseId. A retry of the same purchase must only retry the save.
+function Social.GemPackReceipt(player,receipt,pack)
+	local pending=Enum.ProductPurchaseDecision.NotProcessedYet
+	local prof=profile[player]
+	local gems=getStat(player,"Gems")
+	if not prof or not saveAllowed[player] or not gems or not receipt.PurchaseId then return pending end
+	local id=tostring(receipt.PurchaseId)
+	prof.GemPackReceipts=prof.GemPackReceipts or {}
+	if not prof.GemPackReceipts[id] then
+		prof.GemPackReceipts[id]=true
+		local spent=receipt.CurrencySpent or 0
+		prof.RobuxSpent=(prof.RobuxSpent or 0)+spent
+		prof.ProductRobux=(prof.ProductRobux or 0)+spent
+		gems.Value+=pack.Amount
+		notify(player,"+"..formatNumber(pack.Amount).." Gems!")
+	end
+	if not savePlayer(player) then return pending end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 MarketplaceService.ProcessReceipt = function(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not player then
@@ -9514,6 +9540,9 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	do
 		local storeConfig=require(ReplicatedStorage.RobuxStore)
 		local packEntry=storeConfig.ByProduct[receipt.ProductId]
+		if packEntry and packEntry.Kind=="Gems" then
+			return Social.GemPackReceipt(player,receipt,packEntry.Item)
+		end
 		if packEntry and packEntry.Kind=="Mythic" then
 			return Social.PackReceipt(player,receipt,packEntry.Item,storeConfig.Mythic)
 		end

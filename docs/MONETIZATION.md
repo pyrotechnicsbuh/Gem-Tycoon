@@ -13,3 +13,17 @@ The shop requests PromptStarter. A server-owned StarterPending flag prevents ove
 Use Gifts → Give Starter Pack or /starterpack for a one-time grant. An admin gift consumes the same entitlement as a purchase. The existing developer product can still be purchased outside this flow if other prompts are introduced. Do not expose a second purchase entry point.
 
 Run tests/StarterPack.spec.luau as an Edit-mode chunk for isolated grant and receipt checks. In a separate test place verify prompt cancellation, gift while the shop is open, and rejoin after purchase. Avoid production purchases.
+
+## Gem packs
+
+The Gems tab follows Money. Store.Gems in ReplicatedStorage/RobuxStore defines the amounts and product mappings. ProductId 0 hides an unconfigured item. The price button uses the Roblox price and stays disabled when the product is off sale or unavailable.
+
+| Pack | Gems | Base Robux |
+| --- | ---: | ---: |
+| Handful | 500 | 29 |
+| Bag | 2,500 | 99 |
+| Chest | 10,000 | 299 |
+| Vault | 25,000 | 649 |
+| Mountain | 50,000 | 1,199 |
+
+Social.GemPackReceipt handles fixed payouts before the generic spend counter. Double Gems applies to gameplay only. GemPackReceipts records purchase IDs in the player profile and survives admin resets. Stale saves missing recorded IDs are rejected. Test with tests/GemPacks.spec.luau in Edit mode. The test mocks purchases and never accesses player data. Verify actual delivery, balance persistence and the icon thumbnails in a published test environment before promoting the packs.

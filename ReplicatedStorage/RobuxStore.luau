@@ -37,6 +37,15 @@ Store.Cash = {
 	{ Key = "Cash4", Name = "Mountain of Cash", ProductId = 3744868526, Price = 999, IncomeMinutes = 720, Min = 1000000 },
 }
 
+-- Fixed currency amounts. Gameplay multipliers never modify purchases.
+Store.Gems = {
+	{ Key = "Gems1", Name = "Handful of Gems", ProductId = 0, Price = 29, Amount = 500 },
+	{ Key = "Gems2", Name = "Bag of Gems", ProductId = 0, Price = 99, Amount = 2500 },
+	{ Key = "Gems3", Name = "Chest of Gems", ProductId = 0, Price = 299, Amount = 10000 },
+	{ Key = "Gems4", Name = "Vault of Gems", ProductId = 0, Price = 649, Amount = 25000 },
+	{ Key = "Gems5", Name = "Mountain of Gems", ProductId = 0, Price = 1199, Amount = 50000 },
+}
+
 -- Robux potions: stronger than the Cash Shop ones and stack with them. Time adds up (max 2 hours).
 Store.Potions = {
 	{ Key = "PotLuck",     Boost = "RLuck",     Name = "Super Luck Potion", Desc = "+2x luck on every crate",   ProductId = 3744868546, Price = 49, Minutes = 30 },
@@ -59,6 +68,12 @@ end
 add("Starter", Store.StarterPack)
 for _, p in ipairs(Store.Mythic.Packs) do add("Mythic", p) end
 for _, c in ipairs(Store.Cash) do add("Cash", c) end
+for _, pack in ipairs(Store.Gems) do
+	if pack.ProductId > 0 then
+		assert(not Store.ByProduct[pack.ProductId], "Duplicate Gem product ID")
+		add("Gems", pack)
+	end
+end
 for _, p in ipairs(Store.Potions) do add("Potion", p) end
 
 return Store

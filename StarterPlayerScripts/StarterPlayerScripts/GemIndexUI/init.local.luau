@@ -1780,6 +1780,56 @@ do
 		end
 		return n
 	end
+	local function fillGems()
+		local count=0
+		for order,pack in ipairs(Store.Gems) do
+			if pack.ProductId<=0 then continue end
+			count+=1
+			local accent=Color3.fromHex("62EBFF")
+			local c,buy=card(order,formatMoney(pack.Amount).." Gems",pack.Name,function(holder)
+				local icon=Instance.new("ImageLabel")
+				icon.Name="Crystals"
+				icon.BackgroundTransparency=1
+				icon.Size=UDim2.fromScale(1,1)
+				icon.Image="rbxassetid://"..tostring(pack.IconId)
+				icon.Parent=holder
+			end)
+			c.Name=pack.Key
+			c.BackgroundColor3=Color3.fromHex("142C49")
+			c:FindFirstChildOfClass("UIStroke").Color=accent
+			local title=c:FindFirstChildOfClass("TextLabel")
+			title.TextColor3=accent
+			buy.Active=false
+			buy.AutoButtonColor=false
+			buy.Text="Checking price..."
+			buy.BackgroundColor3=TAB_OFF
+			task.spawn(function()
+				local ok,info=pcall(function()
+					return MarketplaceService:GetProductInfo(pack.ProductId,Enum.InfoType.Product)
+				end)
+				if not buy.Parent then return end
+				if not ok or not info or not info.IsForSale or not info.PriceInRobux then
+					buy.Text="Unavailable"
+					return
+				end
+				if order==#Store.Gems then
+					local badge=label(c,"BEST VALUE",12,DARK,Enum.Font.GothamBlack)
+					badge.BackgroundTransparency=0
+					badge.BackgroundColor3=GOLD
+					badge.TextXAlignment=Enum.TextXAlignment.Center
+					badge.Size=UDim2.fromOffset(104,23)
+					badge.Position=UDim2.fromOffset(12,86)
+					corner(badge,7)
+				end
+				buy.Text="Buy "..formatMoney(info.PriceInRobux).." R$"
+				buy.BackgroundColor3=GREEN
+				buy.Active=true
+				buy.AutoButtonColor=true
+				buy.Activated:Connect(function() promptProduct(pack.ProductId) end)
+			end)
+		end
+		return count
+	end
 	local function fillPotions()
 		local n = 0
 		for order, p in ipairs(Store.Potions) do
@@ -1819,6 +1869,9 @@ do
 		return #tiers
 	end
 	local sections = {{"Starter"}, {"Gamepasses", fillPasses}, {"Money", fillCash}, {"Potions", fillPotions}, {"Donate", fillDonations}}
+	if Store.Gems[1] and Store.Gems[1].ProductId>0 then
+		table.insert(sections,4,{"Gems",fillGems})
+	end
 	local first = list.StarterPack
 	local nav = {}
 	local function offset(section)
