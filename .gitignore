@@ -1,0 +1,15 @@
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vscode/
+.DS_Store
+Thumbs.db
+node_modules/
+*.log
+*.rbxl
+*.rbxlx
+*.lock.rbxl*
+/simulations/runs/
