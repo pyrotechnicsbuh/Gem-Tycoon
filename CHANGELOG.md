@@ -11,3 +11,4 @@
 - Shared one Starter Pack entitlement between paid purchases and admin gifts. Added prompt locking, receipt save checks, and permanent coil restoration.
 - Added Gem packs after Money, with fixed payouts, price checks, and saved purchase IDs.
 - Connected the five enabled Gem products to the store. Added native crystal pile icons while product images load or are unavailable.
+- Uploaded all five Gem pack thumbnails and linked their Roblox image IDs in the store catalog. Native crystal piles remain as loading placeholders.
