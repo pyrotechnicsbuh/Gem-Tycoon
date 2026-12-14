@@ -13,7 +13,19 @@ Baseline c40a065. Search GemTycoonMain.legacy.luau by symbol. Line numbers below
 | Collector | Social.SpawnCollector around 9347 | CollectorService → CollectorStall → GemModels |
 | Gifts | Social.Mail around 9848 | AdminGiftMailbox.new, saved delivery sequence |
 
-The two OLD_* files are historical by name. Their Studio Enabled state is unverified. Neither ReplicatedStorage module is in this checkout. Check those and client listeners in Studio before changing shared contracts.
+Both OLD_* scripts were disabled in the Studio baseline. Their source is backed up alongside the five other server files.
+
+## Shared and client code
+
+The three shared modules live in ReplicatedStorage. BaseDecor supplies base visuals and index previews. RobuxStore supplies store configuration for the server and GemIndexUI. MarketRange is used by CashShopUI, GearShopUI and GemIndexUI.
+
+The 21 client files live under StarterPlayerScripts/StarterPlayerScripts on disk. This maps to StarterPlayer → StarterPlayerScripts in Studio. Preserve the doubled directory while sync is active.
+
+- GemIndexUI/init.local.luau represents the parent LocalScript. CollectionView and PrestigeView are child modules.
+- MenuStyle is shared by the index, shop, collector, rewards and announcement interfaces.
+- HUD, Hotbar, GemTutorial and GemPromptFilter cover player interaction. WeatherFX, GemFX, UnboxReel, BackgroundMusic and CrateCarryPose cover presentation. Check AdminPanel, TitleTags and WatchGemAd for their respective features.
+
+The inventory and direct import checks use tests/scripts.json. They cover the current literal require patterns. Runtime remotes, instance properties and module execution still need Studio verification.
 
 ## Studio checks still needed
 

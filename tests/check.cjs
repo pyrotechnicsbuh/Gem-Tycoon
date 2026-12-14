@@ -38,4 +38,29 @@ test('single main receipt callback and distinct pass/gift IDs',()=>{
   assert(ids.every(x=>x>0))
   assert.equal(new Set(ids).size,ids.length)
 })
+const fs = require('node:fs')
+const manifest = require('./scripts.json')
+const root = join(__dirname,'..')
+test('synced script inventory matches the Studio baseline',()=>{
+  const files = ['ReplicatedStorage','ServerScriptService','StarterPlayerScripts'].flatMap(dir=>
+    fs.readdirSync(join(root,dir),{recursive:true})
+      .filter(f=>f.endsWith('.luau')).map(f=>dir+'/'+f.replaceAll('\\','/')))
+  assert.deepEqual(files.sort(),manifest)
+  for(const file of manifest) assert(fs.readFileSync(join(root,file),'utf8').trim(),file)
+})
+test('direct module imports resolve in the synced tree',()=>{
+  const paths = new Set(manifest)
+  for(const file of manifest) {
+    if(file.includes('/OLD_')) continue
+    const base=file.endsWith('/init.local.luau') ? file.split('/').slice(0,-1).join('/') : file.replace(/\.(local\.|legacy\.)?luau$/,'')
+    const src=fs.readFileSync(join(root,file),'utf8').replace(/--[^\n]*/g,'')
+    for(const [,arg] of src.matchAll(/\brequire\s*\(\s*([^)]+)/g)){
+      const match=arg.trim().match(/^(?:game\.)?(ReplicatedStorage|ServerScriptService|script(?:\.Parent)?)(?:\.(\w+)|:WaitForChild\(["'](\w+)["'])$/)
+      assert(match,file+' review import '+arg)
+      const dir=match[1]==='script' ? base : match[1]==='script.Parent' ? base.slice(0,base.lastIndexOf('/')) : match[1]
+      const target=dir+'/'+(match[2]||match[3])+'.luau'
+      assert(paths.has(target),file+' missing '+target)
+    }
+  }
+})
 console.log(passed,'local checks passed. Studio execution and product ownership untested.')

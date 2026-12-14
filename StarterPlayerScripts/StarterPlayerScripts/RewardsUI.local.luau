@@ -1,0 +1,395 @@
+-- Rewards for favoriting the experience and joining the community when enabled.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GroupService = game:GetService("GroupService")
+local AvatarEditorService = game:GetService("AvatarEditorService")
+
+local player = Players.LocalPlayer
+local shopFunction = ReplicatedStorage:WaitForChild("ShopFunction")
+
+local GOLD = Color3.fromRGB(255, 205, 70)
+local DARK = Color3.fromRGB(22, 20, 28)
+local PANEL = Color3.fromRGB(32, 30, 40)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "RewardsUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function corner(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 8)
+	c.Parent = obj
+end
+
+local function button(parent, text, bg, fg)
+	local b = Instance.new("TextButton")
+	b.BackgroundColor3 = bg
+	b.TextColor3 = fg
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 15
+	b.Text = text
+	b.AutoButtonColor = true
+	b.Parent = parent
+	corner(b)
+	return b
+end
+
+-- the button on the left, under the others
+local open = button(gui, "Rewards", GOLD, DARK)
+open.AnchorPoint = Vector2.new(0, 0.5)
+open.Position = UDim2.new(0, 10, 0.5, 154)
+open.Name="OpenRewards"
+open.Size = UDim2.fromOffset(132, 30)
+
+-- the panel
+local panel = Instance.new("Frame")
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.Size = UDim2.fromOffset(360, 300)
+require(script.Parent:WaitForChild("MenuStyle")).tint(panel,Color3.fromHex("352449"),DARK,80)
+panel.Visible = false
+panel.Parent = gui
+corner(panel, 14)
+local stroke = Instance.new("UIStroke")
+stroke.Color = GOLD
+stroke.Thickness = 2
+stroke.Parent = panel
+
+local function label(text, y, h, size, color, bold)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Position = UDim2.fromOffset(16, y)
+	l.Size = UDim2.new(1, -32, 0, h)
+	l.Font = bold and Enum.Font.GothamBlack or Enum.Font.Gotham
+	l.TextSize = size
+	l.TextColor3 = color
+	l.TextWrapped = true
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Text = text
+	l.Parent = panel
+	return l
+end
+
+label("Rewards", 12, 30, 24, GOLD, true)
+local close = button(panel, "X", Color3.fromRGB(60, 56, 72), Color3.new(1, 1, 1))
+close.Position = UDim2.new(1, -44, 0, 12)
+close.Size = UDim2.fromOffset(32, 32)
+
+-- Group row
+local groupHeading=label("Join our group", 54, 22, 18, Color3.new(1, 1, 1), true)
+local groupText = label("+50 Gems, an Uncommon crate and 3% faster unboxing while you're in the group", 78, 40, 14, Color3.fromRGB(200, 200, 210))
+local join = button(panel, "Join group", Color3.fromRGB(70, 140, 255), Color3.new(1, 1, 1))
+join.Position = UDim2.fromOffset(16, 124)
+join.Size = UDim2.fromOffset(156, 38)
+local claim = button(panel, "Claim", Color3.fromRGB(60, 180, 90), Color3.new(1, 1, 1))
+claim.Position = UDim2.fromOffset(188, 124)
+claim.Size = UDim2.fromOffset(156, 38)
+
+local groupId, info = 0, nil
+-- Favorite reward and optional community membership are independent.
+
+local heading=label("Favorite Steal a Gem!",58,24,18,Color3.new(1,1,1),true)
+local offer=label("Loading reward…",86,38,15,Color3.fromRGB(212,208,226))
+local fav=button(panel,"Favorite game",GOLD,DARK)
+local check=button(panel,"Already favorited?",Color3.fromRGB(71,65,98),Color3.new(1,1,1))
+local status=label("",184,44,13,Color3.fromRGB(150,230,150))
+status.TextXAlignment=Enum.TextXAlignment.Center
+local claimed,busy,confirmed=false,false,false
+local function message(txt,good)
+	status.Text=txt
+	status.TextColor3=good and Color3.fromRGB(149,242,178) or Color3.fromRGB(235,219,182)
+end
+local function layout(group)
+	local dy=group and 120 or 0
+	panel.Size=UDim2.fromOffset(360,236+dy)
+	groupHeading.Visible=group
+	groupText.Visible=group
+	join.Visible=group
+	claim.Visible=group
+	heading.Position=UDim2.fromOffset(16,54+dy)
+	offer.Position=UDim2.fromOffset(16,82+dy)
+	fav.Position=UDim2.fromOffset(16,132+dy)
+	check.Position=UDim2.fromOffset(176,132+dy)
+	status.Position=UDim2.fromOffset(16,180+dy)
+	fav.Size=UDim2.fromOffset((claimed or busy or confirmed) and 328 or 152,40)
+	check.Size=UDim2.fromOffset(168,40)
+	check.Visible=not (claimed or busy or confirmed)
+	fav.Text=claimed and "Claimed  •  3% faster unboxing" or busy and "Checking…" or confirmed and "Claim reward" or "Favorite game"
+	fav.BackgroundColor3=claimed and Color3.fromRGB(130,232,170) or GOLD
+	fav.AutoButtonColor=not (busy or claimed)
+end
+layout(false)
+local scale=Instance.new("UIScale",panel)
+local function resize()
+	scale.Scale=math.min(1,(gui.AbsoluteSize.X-24)/360,(gui.AbsoluteSize.Y-24)/panel.Size.Y.Offset)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+panel:GetPropertyChangedSignal("Size"):Connect(resize)
+resize()
+gui.DisplayOrder=0
+local function finish(amount)
+	busy=false
+	claimed=true
+	layout(groupId>0)
+	heading.Text=amount and "Reward claimed!" or "Favorite reward"
+	offer.Text=amount and ("+"..amount.." Gems added to your wallet") or "Your permanent speed bonus is active."
+	message("Applies to new crates on your workbenches.",true)
+	if amount then
+		local daily=gui:FindFirstChild("DailyRewards")
+		if daily then daily.Visible=false end
+		panel.Visible=true
+		fav.Text="✓  +3% unboxing speed forever"
+	end
+end
+local function pay()
+	confirmed=true
+	local ok,res=pcall(shopFunction.InvokeServer,shopFunction,"ClaimFavorite")
+	if ok and res and res.ok then finish(res.amount) return end
+	busy=false
+	layout(groupId>0)
+	message(ok and res and res.msg or "Couldn’t confirm the reward. Tap Claim to retry.",false)
+end
+local request=0
+local function failed(txt)
+	busy=false
+	layout(groupId>0)
+	message(txt,false)
+end
+local function prompt(event,send,callback)
+	request+=1
+	local stamp=request
+	local connection
+	local function settle(result)
+		if stamp~=request then return end
+		request+=1
+		connection:Disconnect()
+		callback(result)
+	end
+	connection=event:Connect(settle)
+	task.delay(60,function() settle(nil) end)
+	local ok=pcall(send)
+	if not ok then settle(nil) end
+end
+local function start()
+	if busy or claimed then return false end
+	busy=true
+	layout(groupId>0)
+	message("",true)
+	return true
+end
+fav.Activated:Connect(function()
+	if not start() then return end
+	if confirmed then pay() return end
+	prompt(AvatarEditorService.PromptSetFavoriteCompleted,function()
+		AvatarEditorService:PromptSetFavorite(game.PlaceId,Enum.AvatarItemType.Asset,true)
+	end,function(result)
+		if result==Enum.AvatarPromptResult.Success then pay()
+		elseif result==Enum.AvatarPromptResult.PermissionDenied then failed("Favorite cancelled. No reward claimed.")
+		else failed("If the game is already in your favorites, tap Already favorited?") end
+	end)
+end)
+local function readFavorite()
+	return pcall(AvatarEditorService.GetFavoriteAsync,AvatarEditorService,game.PlaceId,Enum.AvatarItemType.Asset)
+end
+check.Activated:Connect(function()
+	if not start() then return end
+	if confirmed then pay() return end
+	local function verify(ok,value)
+		if ok and value==true then pay()
+		elseif ok then failed("Favorite the game first, then try again.")
+		else failed("Couldn’t check your favorites. Try again in Roblox.") end
+	end
+	local ok,value=readFavorite()
+	if ok then verify(ok,value) return end
+	message("Roblox may ask for inventory access to check your favorites.",false)
+	prompt(AvatarEditorService.PromptAllowInventoryReadAccessCompleted,function()
+		AvatarEditorService:PromptAllowInventoryReadAccess()
+	end,function(result)
+		if result==Enum.AvatarPromptResult.Success then verify(readFavorite())
+		else failed("Permission wasn’t granted. No reward claimed.") end
+	end)
+end)
+local function refresh()
+	local ok, result = pcall(function() return shopFunction:InvokeServer("GroupInfo") end)
+	if ok and result and result.ok then
+		info = result
+		groupId = result.groupId or 0
+	end
+	layout(groupId>0)
+	if info and info.favoriteClaimed then finish()
+	elseif not claimed then
+		offer.Text="+"..(info and info.favoriteGems or 50).." Gems once and 3% faster unboxing forever"
+	end
+	if groupId == 0 then
+		groupText.Text = "Group rewards are coming soon!"
+		join.Visible, claim.Visible = false, false
+	else
+		groupText.Text = "+" .. (info and info.gems or 50) .. " Gems, an Uncommon crate and " .. (info and info.bonus or 3) .. "% faster unboxing while you're in the group"
+		join.Visible, claim.Visible = true, true
+		claim.Text = (info and info.claimed) and "Claimed" or "Claim"
+	end
+end
+
+local M=require(script.Parent:WaitForChild("MenuStyle"))
+local hex=Color3.fromHex
+local calendar=Instance.new("Frame")
+calendar.Name="DailyRewards"
+calendar.AnchorPoint=Vector2.new(.5,.5)
+calendar.Position=UDim2.fromScale(.5,.5)
+calendar.Visible=false
+calendar.Parent=gui
+M.tint(calendar,hex("382444"),DARK,80)
+corner(calendar,16)
+local outline=Instance.new("UIStroke",calendar)
+outline.Color=GOLD outline.Thickness=2
+local fit=Instance.new("UIScale",calendar)
+local function place(o,x,y,w,h)
+	o.Position=UDim2.fromOffset(x,y)
+	o.Size=UDim2.fromOffset(w,h)
+	return o
+end
+local center=Enum.TextXAlignment.Center
+local function caption(parent,text,x,y,w,h,size,col,align)
+	return place(M.text(parent,text,0,0,1,1,size,col,align),x,y,w,h)
+end
+local title=caption(calendar,"DAILY REWARDS",20,14,290,32,24,GOLD)
+local note=caption(calendar,"Missed a day? Your progress stays.  •  Resets at midnight UTC",20,49,600,22,14,M.muted)
+local social=button(calendar,"Favorite & group",hex("534461"),M.white)
+local exit=button(calendar,"X",hex("BE3447"),M.white)
+local back=button(panel,"Daily rewards",hex("534461"),M.white)
+place(back,152,12,152,32)
+local take=button(calendar,"Loading…",GOLD,DARK)
+take.Name="ClaimDaily" take.Font=Enum.Font.GothamBlack
+local feedback=caption(calendar,"",20,0,500,40,15,M.white)
+feedback.TextWrapped=true
+local cells={}
+local state,loading
+local colors={[3]="558DFF",[4]="AB74FA",[5]="FFC247",[6]="FF5292",Luck="74DE95",Speed="4BD7FF",RMutation="E884FF"}
+local function redraw()
+	local compact=gui.AbsoluteSize.X<gui.AbsoluteSize.Y*1.14
+	local cols=compact and 3 or 7
+	local width=cols*126+30
+	local bottom=82+math.ceil(14/cols)*143
+	local height=bottom+(compact and 112 or 74)
+	calendar.Size=UDim2.fromOffset(width,height)
+	fit.Scale=math.min(1,(gui.AbsoluteSize.X-24)/width,(gui.AbsoluteSize.Y-24)/height)
+	place(title,18,12,width-228,32)
+	place(note,18,47,width-36,24)
+	place(social,width-202,12,140,32)
+	place(exit,width-50,12,32,32)
+	place(feedback,18,bottom,compact and width-36 or width-314,46)
+	place(take,compact and 18 or width-280,compact and bottom+49 or bottom,compact and width-36 or 260,46)
+	if not state then return end
+	for _,f in ipairs(cells) do f:Destroy() end
+	table.clear(cells)
+	for i,item in ipairs(state.items) do
+		local done=i<state.day or (i==state.day and not state.ready)
+		local active=i==state.day and state.ready
+		local tint=hex(colors[item.crate or item.boost] or (item.spins and "FFC451" or "55CDFF"))
+		local accent=done and hex("75D7AE") or active and GOLD or tint
+		local x=(i-1)%cols*126+20
+		local y=82+math.floor((i-1)/cols)*143
+		local card=place(M.box(calendar,"Day"..i,0,0,1,1),x,y,116,133)
+		table.insert(cells,card)
+		M.card(card,accent)
+		if active or i%7==0 then
+			local line=Instance.new("UIStroke",card)
+			line.Thickness=active and 2.5 or 1.4
+			line.Color=active and GOLD or accent
+		end
+		caption(card,(done and "✓  " or "").."DAY "..i,4,5,108,20,14,active and GOLD or done and accent or M.muted,center)
+		local kind=item.crate and "crate" or item.spins and "badge" or item.boost and "Totem" or "gem"
+		M.icon(card,kind,.19,.175,.62,.41,tint)
+		local n=#item.parts
+		for j,str in ipairs(item.parts) do
+			caption(card,str,3,75+(3-n)*7+(j-1)*17,110,17,14,j==1 and tint or str=="Loyal title" and GOLD or M.white,center)
+		end
+	end
+	take.BackgroundColor3=state.ready and GOLD or hex("41384E")
+	take.TextColor3=state.ready and DARK or M.white
+	take.AutoButtonColor=state.ready
+	take.Text=state.ready and ("Claim Day "..state.day) or "Claimed today"
+	feedback.Text=state.msg or (state.ready and "Today   •   " or "Claimed   •   ")..table.concat(state.items[state.day].parts,"  +  ")
+end
+local function request(claimDay)
+	if loading then return end
+	loading=true
+	if claimDay then take.Text="Claiming…" end
+	local ok,res=pcall(shopFunction.InvokeServer,shopFunction,claimDay and "DailyClaim" or "DailyInfo",state and state.count)
+	loading=false
+	if ok and res and res.ok then
+		state=res
+		open.Text=state.ready and "Rewards  •  1" or "Rewards"
+		redraw()
+	else
+		feedback.Text="Couldn’t load rewards. Try again."
+		take.Text="Refresh"
+		state=nil
+	end
+end
+-- Only the open rewards dialog needs to sit above other HUD elements.
+local mainMenu=player.PlayerGui:WaitForChild("GemIndexUI"):WaitForChild("Panel")
+local function syncRewardsLayer()
+	local active=panel.Visible or calendar.Visible
+	gui.DisplayOrder=active and 20 or 0
+	open.Visible=not active and not mainMenu.Visible
+end
+mainMenu:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)
+panel:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)
+calendar:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)
+syncRewardsLayer()
+local function showDaily()
+	panel.Visible=false
+	calendar.Visible=true
+	redraw()
+	request(false)
+end
+open.Activated:Connect(function()
+	if panel.Visible or calendar.Visible then panel.Visible=false calendar.Visible=false else showDaily() end
+end)
+exit.Activated:Connect(function() calendar.Visible=false end)
+back.Activated:Connect(showDaily)
+social.Activated:Connect(function()
+	calendar.Visible=false panel.Visible=true status.Text="" refresh()
+end)
+take.Activated:Connect(function()
+	if not state then request(false) elseif state.ready then request(true) end
+end)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if calendar.Visible then redraw() end end)
+task.spawn(function()
+	task.wait(5)
+	request(false)
+	while gui.Parent do
+		task.wait(1)
+		if state and not loading then
+			local left=math.ceil(state.reset-workspace:GetServerTimeNow())
+			if left<=0 then request(false)
+			elseif calendar.Visible and not state.ready then
+				take.Text=string.format("Next in %02d:%02d:%02d",math.floor(left/3600),math.floor(left/60)%60,left%60)
+			end
+		end
+	end
+end)
+close.MouseButton1Click:Connect(function()
+	panel.Visible = false
+end)
+
+join.MouseButton1Click:Connect(function()
+	if groupId == 0 then return end
+	local ok = pcall(function() GroupService:PromptJoinAsync(groupId) end)
+	status.TextColor3 = Color3.fromRGB(200, 200, 210)
+	status.Text = ok and "Joined? Press Claim!" or "Open the group page to join, then press Claim"
+end)
+
+claim.MouseButton1Click:Connect(function()
+	local ok, result = pcall(function() return shopFunction:InvokeServer("ClaimGroup") end)
+	if ok and result then
+		status.TextColor3 = result.ok and Color3.fromRGB(150, 230, 150) or Color3.fromRGB(255, 140, 140)
+		status.Text = result.msg or ""
+		if result.ok then claim.Text = "Claimed" end
+	end
+end)
+
+
