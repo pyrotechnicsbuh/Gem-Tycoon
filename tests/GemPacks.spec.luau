@@ -35,7 +35,7 @@ for i,p in ipairs(store.Gems) do
  assert(p.Price==({29,99,299,649,1199})[i])
  if p.ProductId>0 then
   assert(store.ByProduct[p.ProductId].Kind=="Gems" and store.ByProduct[p.ProductId].Item==p)
-  assert(p.IconId>0)
+  assert(p.IconId>=0) -- zero selects the native crystal pile
  end
  run(p)
 end
@@ -66,6 +66,7 @@ assert(fillGems()==5)
 for i,p in Store.Gems do
  local c=grid[p.Key]
  assert(c.LayoutOrder==i and c:FindFirstChild("Crystals",true))
+ assert(#c:FindFirstChild("CrystalPile",true):GetChildren()==i)
  local b=c:FindFirstChildOfClass("TextButton")
  assert(b.Active and b.Text=="Buy "..formatMoney(p.Price).." R$")
 end

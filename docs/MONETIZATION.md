@@ -27,3 +27,5 @@ The Gems tab follows Money. Store.Gems in ReplicatedStorage/RobuxStore defines t
 | Mountain | 50,000 | 1,199 |
 
 Social.GemPackReceipt handles fixed payouts before the generic spend counter. Double Gems applies to gameplay only. GemPackReceipts records purchase IDs in the player profile and survives admin resets. Stale saves missing recorded IDs are rejected. Test with tests/GemPacks.spec.luau in Edit mode. The test mocks purchases and never accesses player data. Verify actual delivery, balance persistence and the icon thumbnails in a published test environment before promoting the packs.
+
+All five products were enabled and checked against MarketplaceService on December 14, 2026. The catalog holds the real product IDs. IconId 0 uses a native crystal pile in the game. Custom product thumbnails are managed separately in Roblox.

@@ -10,3 +10,4 @@
 - Added a silent 60-second bonus crate on Collector arrival and Pure White (1,000 Gems) and Obsidian (1,500 Gems) lanterns.
 - Shared one Starter Pack entitlement between paid purchases and admin gifts. Added prompt locking, receipt save checks, and permanent coil restoration.
 - Added Gem packs after Money, with fixed payouts, price checks, and saved purchase IDs.
+- Connected the five enabled Gem products to the store. Added native crystal pile icons while product images load or are unavailable.

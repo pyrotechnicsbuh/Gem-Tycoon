@@ -39,11 +39,11 @@ Store.Cash = {
 
 -- Fixed currency amounts. Gameplay multipliers never modify purchases.
 Store.Gems = {
-	{ Key = "Gems1", Name = "Handful of Gems", ProductId = 0, Price = 29, Amount = 500 },
-	{ Key = "Gems2", Name = "Bag of Gems", ProductId = 0, Price = 99, Amount = 2500 },
-	{ Key = "Gems3", Name = "Chest of Gems", ProductId = 0, Price = 299, Amount = 10000 },
-	{ Key = "Gems4", Name = "Vault of Gems", ProductId = 0, Price = 649, Amount = 25000 },
-	{ Key = "Gems5", Name = "Mountain of Gems", ProductId = 0, Price = 1199, Amount = 50000 },
+	{ Key = "Gems1", Name = "Handful of Gems", ProductId = 3746002473, IconId = 0, Price = 29, Amount = 500 },
+	{ Key = "Gems2", Name = "Bag of Gems", ProductId = 3746002493, IconId = 0, Price = 99, Amount = 2500 },
+	{ Key = "Gems3", Name = "Chest of Gems", ProductId = 3746002496, IconId = 0, Price = 299, Amount = 10000 },
+	{ Key = "Gems4", Name = "Vault of Gems", ProductId = 3746002500, IconId = 0, Price = 649, Amount = 25000 },
+	{ Key = "Gems5", Name = "Mountain of Gems", ProductId = 3746002505, IconId = 0, Price = 1199, Amount = 50000 },
 }
 
 -- Robux potions: stronger than the Cash Shop ones and stack with them. Time adds up (max 2 hours).

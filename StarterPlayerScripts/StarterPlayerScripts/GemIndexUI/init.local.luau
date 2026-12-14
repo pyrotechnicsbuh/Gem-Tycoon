@@ -1791,8 +1791,45 @@ do
 				icon.Name="Crystals"
 				icon.BackgroundTransparency=1
 				icon.Size=UDim2.fromScale(1,1)
-				icon.Image="rbxassetid://"..tostring(pack.IconId)
 				icon.Parent=holder
+				-- Keep the pack sizes distinct while a thumbnail is unavailable or loading.
+				local fallback=Instance.new("Frame")
+				fallback.Name="CrystalPile"
+				fallback.BackgroundTransparency=1
+				fallback.Size=UDim2.fromScale(1,1)
+				fallback.Parent=holder
+				local piles={
+					{{32,32,31}},
+					{{20,36,22},{43,25,23}},
+					{{15,32,16},{49,32,16},{32,31,26}},
+					{{14,30,16},{50,30,16},{32,18,18},{32,42,21}},
+					{{12,35,14},{52,35,14},{23,22,18},{41,22,18},{32,40,22}},
+				}
+				for k,pos in ipairs(piles[order] or piles[1]) do
+					local gem=Instance.new("Frame")
+					gem.AnchorPoint=Vector2.new(.5,.5)
+					gem.Position=UDim2.fromScale(pos[1]/64,pos[2]/64)
+					gem.Size=UDim2.fromScale(pos[3]/64,pos[3]/64)
+					gem.Rotation=45
+					gem.ZIndex=k
+					gem.BackgroundColor3=Color3.new(1,1,1)
+					gem.Parent=fallback
+					corner(gem,3)
+					stroke(gem,Color3.fromHex("102456"),1.5)
+					local facets=Instance.new("UIGradient")
+					facets.Color=ColorSequence.new({
+						ColorSequenceKeypoint.new(0,Color3.fromHex("EDFFFF")),
+						ColorSequenceKeypoint.new(.48,accent),
+						ColorSequenceKeypoint.new(.5,Color3.fromHex("159BFF")),
+						ColorSequenceKeypoint.new(1,Color3.fromHex("3544D4")),
+					})
+					facets.Parent=gem
+				end
+				if pack.IconId and pack.IconId>0 then
+					icon:GetPropertyChangedSignal("IsLoaded"):Connect(function() fallback.Visible=not icon.IsLoaded end)
+					icon.Image="rbxassetid://"..tostring(pack.IconId)
+					fallback.Visible=not icon.IsLoaded
+				end
 			end)
 			c.Name=pack.Key
 			c.BackgroundColor3=Color3.fromHex("142C49")
