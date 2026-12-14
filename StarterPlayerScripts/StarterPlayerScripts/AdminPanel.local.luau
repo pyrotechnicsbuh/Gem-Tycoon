@@ -347,6 +347,10 @@ for _, tier in ipairs(CRATE_TIERS) do
 end
 
 -- Gamepass perks for the target (free, saved)
+local starterPack=section(2,"Starter Pack   •   Once per player",1)
+local giveStarter=button(starterPack,"Give Starter Pack",GREEN,function() run("/starterpack") end)
+starterPack:FindFirstChildOfClass("UIGridLayout").CellSize=UDim2.fromOffset(192,32)
+giveStarter.TextSize=14
 local passes = section(2,"Gamepass perks",2)
 local revoke = section(1,"Remove admin grants",2,"Player tools")
 for _, info in ipairs({ { "VIP", "VIP" }, { "Lucky", "Lucky" }, { "ULTRA Lucky", "UltraLucky" }, { "Mutation King", "MutationKing" },

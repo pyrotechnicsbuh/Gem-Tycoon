@@ -8,3 +8,4 @@
 - Verified all 31 sources against Studio, added the shared and client files, and added inventory and direct import checks.
 - Sorted Collector odds by tier, added colored tier labels and kept unknown secrets hidden.
 - Added a silent 60-second bonus crate on Collector arrival and Pure White (1,000 Gems) and Obsidian (1,500 Gems) lanterns.
+- Shared one Starter Pack entitlement between paid purchases and admin gifts. Added prompt locking, receipt save checks, and permanent coil restoration.

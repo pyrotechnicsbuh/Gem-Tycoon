@@ -8452,10 +8452,25 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 		if not canBuyPaidRandom(player) then return {ok=false, msg="Unavailable for this account"} end
 		return Social.CrateOdds(player)
 	end
+	if action == "PromptStarter" then
+		local prof=profile[player]
+		if not prof or not saveAllowed[player] or not plotOf[player] or prof.StarterBought
+			or player:GetAttribute("StarterPending") then return {ok=false} end
+		player:SetAttribute("StarterPending",true)
+		local ok,opened=pcall(function()
+			local pack=require(ReplicatedStorage.RobuxStore).StarterPack
+			if not canBuyPaidRandom(player) or pack.ProductId<=0 or prof.StarterBought
+				or profile[player]~=prof or not saveAllowed[player] then return end
+			MarketplaceService:PromptProductPurchase(player,pack.ProductId)
+			return true
+		end)
+		if not ok or not opened then player:SetAttribute("StarterPending",nil) end
+		return {ok=ok and opened==true}
+	end
 	if action == "StoreState" then
 		local prof = profile[player]
 		if not prof or not saveAllowed[player] then return {ok=false} end
-		return { ok = true, starterBought = prof.StarterBought == true, prestige = prestigeOf(player) }
+		return { ok = true, starterBought = prof.StarterBought == true, starterAllowed = canBuyPaidRandom(player), prestige = prestigeOf(player) }
 	end
 	if action == "GroupInfo" then
 		return { ok = true, groupId = GROUP_ID,
@@ -9217,6 +9232,14 @@ local function loadPlayer(player)
 		-- PermanentGear (e.g. the Starter Pack's Fusion Coil) is kept. Traps and Totems stay.
 		do
 			local p = profile[player]
+			if p.StarterBought or (p.PermanentGear and p.PermanentGear.FusionCoil) then
+				p.StarterBought=true
+				p.PermanentGear=p.PermanentGear or {}
+				p.PermanentGear.FusionCoil=true
+				p.Gear=p.Gear or {}
+				p.Gear.FusionCoil=true
+				player:SetAttribute("StarterOwned",true)
+			end
 			if p.Gear then
 				for _, id in ipairs({ "GravityCoil", "SpeedCoil", "Cloak", "FusionCoil", "MidasHand" }) do
 					if not (p.PermanentGear and p.PermanentGear[id]) then p.Gear[id] = nil end
@@ -9309,6 +9332,7 @@ local function savePlayer(player, leaving)
 		Profile = table.clone(profile[player]),
 		Plot = plot and serializePlot(plot) or savedPlot[player],
 	}
+	data.Profile.PendingCrates=table.clone(data.Profile.PendingCrates or {})
 	data.Profile.AdReceipts=table.clone(data.Profile.AdReceipts or {})
 	-- Physical Store slots are rebuilt from the queue. Never save a second copy.
 	data.Profile.StoreMythics=table.clone(data.Profile.StoreMythics or {})
@@ -9326,6 +9350,7 @@ local function savePlayer(player, leaving)
 	local ok, written = retry(function()
 		return store:UpdateAsync(keyFor(player), function(old)
 			if old and old.Profile then
+				if old.Profile.StarterBought and not data.Profile.StarterBought then return nil end
 				if (old.Profile.CollectorRevision or 0)>(data.Profile.CollectorRevision or 0) then return nil end
 				if (old.Profile.StoreMythicRevision or 0)>(data.Profile.StoreMythicRevision or 0) then return nil end
 				for key in pairs(old.Profile.StoreMythicReceipts or {}) do
@@ -9394,6 +9419,40 @@ do
 		if p.Parent then remote:FireClient(p,ok and result==Enum.ShowAdResult.ShowCompleted) end
 	end)
 end
+-- One entitlement shared by the shop and the admin mailbox. Do not yield during the grant.
+function Social.GrantStarter(player,prof,item)
+	if not prof or profile[player]~=prof or not saveAllowed[player] then return false,"Player data unavailable" end
+	if prof.StarterBought then return true,"Starter Pack already owned" end
+	local cash,gems=getStat(player,"Cash"),getStat(player,"Gems")
+	if not cash or not gems then return false,"Player data unavailable" end
+	prof.StarterBought=true
+	prof.PermanentGear=prof.PermanentGear or {}
+	prof.PermanentGear.FusionCoil=true
+	prof.Gear=prof.Gear or {}
+	prof.Gear.FusionCoil=true
+	table.insert(prof.PendingCrates,{RewardPaid=true,Rarity=item.Crate,Seconds=item.CrateSeconds})
+	cash.Value+=item.Cash
+	gems.Value+=item.Gems
+	player:SetAttribute("StarterOwned",true)
+	player:SetAttribute("StarterPending",nil)
+	task.defer(function()
+		if profile[player]~=prof then return end
+		SNOW.GiveGear(player,"fusioncoil")
+		local plot=plotOf[player]
+		if plot and plot.Owner==player then processPending(plot) end
+	end)
+	return true
+end
+
+-- Closing the prompt can release the lock, but only a receipt delivers purchases.
+MarketplaceService.PromptProductPurchaseFinished:Connect(function(uid,id,bought)
+	local player=Players:GetPlayerByUserId(uid)
+	if player and not bought and player:GetAttribute("StarterPending")
+		and id==require(ReplicatedStorage.RobuxStore).StarterPack.ProductId then
+		player:SetAttribute("StarterPending",nil)
+	end
+end)
+
 MarketplaceService.ProcessReceipt = function(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not player then
@@ -9482,17 +9541,10 @@ MarketplaceService.ProcessReceipt = function(receipt)
 			end
 			local item = entry.Item
 			if entry.Kind == "Starter" then
-				if not saveAllowed[player] then return Enum.ProductPurchaseDecision.NotProcessedYet end
-				if prof.StarterBought then return Enum.ProductPurchaseDecision.PurchaseGranted end
-				prof.StarterBought = true
-				getStat(player, "Cash").Value += item.Cash
-				getStat(player, "Gems").Value += item.Gems
-				prof.PermanentGear = prof.PermanentGear or {}
-				prof.PermanentGear.FusionCoil = true
-				SNOW.GiveGear(player, "fusioncoil")
-				table.insert(prof.PendingCrates, { RewardPaid=true, Rarity = item.Crate, Seconds = item.CrateSeconds })
-				notify(player, "Starter Pack unlocked! Cash, Gems, the Fusion Coil (yours forever) and a fast Epic crate")
-
+				local ok,already=Social.GrantStarter(player,prof,item)
+				if not ok or not savePlayer(player) then return Enum.ProductPurchaseDecision.NotProcessedYet end
+				if not already then notify(player,"Starter Pack unlocked! Cash, Gems, permanent Fusion Coil and a fast Epic crate") end
+				return Enum.ProductPurchaseDecision.PurchaseGranted
 			elseif entry.Kind == "Cash" then
 				local income = math.max(plotIncome(plot), prof.PriceIncome or 0)
 				local amount = math.max(item.Min, math.floor(income * item.IncomeMinutes * 60))
@@ -9506,7 +9558,6 @@ MarketplaceService.ProcessReceipt = function(receipt)
 				notify(player, item.Name .. " active! (" .. math.ceil((prof.Boosts[item.Boost] - now) / 60) .. " min)")
 			end
 			processPending(plot)
-			if entry.Kind == "Starter" then task.spawn(savePlayer, player) end
 			return Enum.ProductPurchaseDecision.PurchaseGranted
 		end
 	end
@@ -9757,6 +9808,7 @@ do
 	end
 	function Social.ParseGift(input)
 		if type(input)~="string" or #input>180 then return end
+		if input=="/starterpack" then return {kind="starterpack",label="Starter Pack (once per player)"} end
 		local args=string.split(input," ")
 		local kind=args[1]:match("^/(%a+)$")
 		local arg=args[2]
@@ -9808,7 +9860,13 @@ do
 		if g.label then return g end
 	end
 	local function grant(player,prof,g,silent)
-		if g.kind=="cash" then
+		if g.kind=="starterpack" then
+			if player:GetAttribute("StarterPending") and not prof.StarterBought then
+				return false,"Starter Pack purchase in progress"
+			end
+			local ok,reason=Social.GrantStarter(player,prof,require(ReplicatedStorage.RobuxStore).StarterPack)
+			if not ok or reason then return ok,reason end
+		elseif g.kind=="cash" then
 			local stat=getStat(player,"Cash")
 			Social.ExemptCash[player]=(Social.ExemptCash[player] or 0)+g.amount
 			stat.Value+=g.amount
@@ -9871,7 +9929,7 @@ do
 	})
 end
 
-local ADMIN_HELP = "/cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
+local ADMIN_HELP = "/starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
 
 do
 	local messaging = game:GetService("MessagingService")
@@ -10091,7 +10149,13 @@ local function runAdminCommand(admin, message)
 	if not prof then return end
 	local result
 
-	if command=="/unbox" or command=="/catalyst" or command=="/index" or command=="/cash" then
+	if command=="/starterpack" then
+		local gift=Social.ParseGift("/starterpack")
+		local ok,reason=Social.ApplyGift(player,prof,gift,true)
+		if not ok or reason then notify(admin,reason) return end
+		if not savePlayer(player) then notify(admin,"Starter Pack granted in session. Save pending.") return end
+		result=gift.label
+	elseif command=="/unbox" or command=="/catalyst" or command=="/index" or command=="/cash" then
 		local g=Social.ParseGift(table.concat(args," "))
 		local amount=command=="/cash" and Social.Amount(args[2])
 		if g then Social.ApplyGift(player,prof,g,true) result=g.label
@@ -10353,7 +10417,7 @@ task.spawn(function()
 	local TextChatService = game:GetService("TextChatService")
 	local folder = TextChatService:WaitForChild("TextChatCommands", 15)
 	if folder then
-		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid" }) do
+		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid" }) do
 			local cmd = Instance.new("TextChatCommand")
 			cmd.Name = "Admin_" .. name
 			cmd.PrimaryAlias = "/" .. name

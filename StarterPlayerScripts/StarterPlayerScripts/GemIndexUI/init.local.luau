@@ -1315,35 +1315,56 @@ do
 			disable("Unavailable")
 		else
 			disable("Checking...")
-			local checking = false
-			local function refreshStarter()
-				if checking or state.starterBought or not panel.Visible or not storePage.Visible then return end
-				checking = true
-				local ok, result = pcall(function() return shopFunction:InvokeServer("StoreState") end)
-				checking = false
-				if state.starterBought or (ok and result and result.ok and result.starterBought) then
-					state.starterBought = true
+			local checking,requesting=false,false
+			local function locked()
+				if state.starterBought or player:GetAttribute("StarterOwned") then
+					state.starterBought=true
 					disable("Owned")
-				elseif ok and result and result.ok then
-					buy.Active = true
-					buy.AutoButtonColor = true
-					buy.BackgroundColor3 = GREEN
-					showPrice(buy, "Buy ", starter.ProductId, starter.Price)
+					return true
+				end
+				if requesting or player:GetAttribute("StarterPending") then
+					disable("Pending...")
+					return true
+				end
+				return false
+			end
+			local function refreshStarter()
+				if locked() or checking or not panel.Visible or not storePage.Visible then return end
+				checking=true
+				disable("Checking...")
+				local ok,result=pcall(function() return shopFunction:InvokeServer("StoreState") end)
+				checking=false
+				if locked() then return end
+				if not ok or not result or not result.ok then
+					task.delay(2,refreshStarter)
+				elseif result.starterBought then
+					state.starterBought=true
+					disable("Owned")
+				elseif result.starterAllowed==false then
+					disable("Unavailable")
 				else
-					disable("Checking...")
-					task.delay(2, refreshStarter)
+					buy.Active=true
+					buy.AutoButtonColor=true
+					buy.BackgroundColor3=GREEN
+					showPrice(buy,"Buy ",starter.ProductId,starter.Price)
 				end
 			end
 			panel:GetPropertyChangedSignal("Visible"):Connect(refreshStarter)
 			storePage:GetPropertyChangedSignal("Visible"):Connect(refreshStarter)
+			player:GetAttributeChangedSignal("StarterOwned"):Connect(refreshStarter)
+			player:GetAttributeChangedSignal("StarterPending"):Connect(refreshStarter)
 			task.defer(refreshStarter)
 			buy.Activated:Connect(function()
-				if buy.Active and not state.starterBought then promptProduct(starter.ProductId) end
-			end)
-			MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, bought)
-				if userId == player.UserId and productId == starter.ProductId and bought then
-					state.starterBought = true
-					disable("Owned")
+				if not buy.Active or locked() then return end
+				requesting=true
+				disable("Pending...")
+				local ok,result=pcall(function() return shopFunction:InvokeServer("PromptStarter") end)
+				requesting=false
+				if not ok or not result or not result.ok then
+					refreshStarter()
+				else
+					-- Handle a quick cancellation that replicated during InvokeServer.
+					task.delay(1,refreshStarter)
 				end
 			end)
 		end
