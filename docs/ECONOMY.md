@@ -17,3 +17,7 @@ rollGem handles item selection. Check SNOW.TierWeight, luckFor, mutationMultFor 
 Entry cash for level L is 500000 × 6^(L−1). The simulation prints these costs alongside the multiplier after each prestige. P1 costs 500,000 and gives 1.5×. P10 costs 5,038,848,000,000 and gives 50×. Check PRESTIGE_REQUIREMENTS and prestigeRequirements for inventory gates. doPrestige resets stored plot income and uses Social.PrestigeCash for the new wallet.
 
 When changing Luau formulas, review the JS model and baseline assertions together. The parser supports the current table layout only.
+
+## Collector arrivals
+
+Each successful arrival adds one silent world crate outside the normal cap. It expires after 60 seconds if untouched. The usual price and hidden-drop checks apply. The bonus rolls directly from SNOW.WorldPool with weight 1× for Common and 2× for each other tier, normalized to sum to one. It skips event overrides, pity and dig-site conversion. The base simulator excludes this bonus. Cache preview sorting affects display only.

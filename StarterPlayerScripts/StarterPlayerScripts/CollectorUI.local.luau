@@ -56,6 +56,8 @@ local function header(str)
 	page:ClearAllChildren()
 	M.text(page,str,.03,.035,.59,.09,30,gold)
 end
+local tierColors={Common="D2D1DD",Uncommon="7DE397",Rare="72BCFF",Epic="C592FF",Legendary="FFCD55",
+	Exotic="FF90D6",Mini="FF9D59",Secret="FF89CC",Mega="FF626F",Ultra="7AF4FF"}
 local function details(str)
 	local sc=Instance.new("ScrollingFrame")
 	sc.Name="Details" sc.Size=UDim2.fromScale(.92,.47) sc.Position=UDim2.fromScale(.04,.235)
@@ -72,8 +74,13 @@ local function details(str)
 			local row=M.box(sc,"Row"..i,0,0,1,1,i%2==0 and hex("30273F") or hex("292237"))
 			row.Size=UDim2.new(1,-12,0,rate and 31 or 0) row.LayoutOrder=i
 			if rate then
-				M.text(row,name,.025,0,.62,1,15,line:find("???",1,true) and violet or white)
-				M.text(row,amount,.65,0,.32,1,15,teal,Enum.TextXAlignment.Right)
+				local tier,gem=name:match("^([^\t]+)\t(.+)$")
+				local color=hex(tierColors[tier] or "FFFFFF")
+				local tag=tier or ""
+				if tag=="Mini" or tag=="Mega" or tag=="Ultra" then tag=tag.." Secret" end
+				M.text(row,tag:upper(),.025,0,.225,1,13,color)
+				M.text(row,gem or name,.265,0,.435,1,15,color)
+				M.text(row,amount,.71,0,.26,1,15,teal,Enum.TextXAlignment.Right)
 			else
 				row.AutomaticSize=Enum.AutomaticSize.Y
 				local label=Instance.new("TextLabel")

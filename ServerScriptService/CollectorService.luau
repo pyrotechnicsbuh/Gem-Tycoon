@@ -176,6 +176,7 @@ function Merchant.catalyst(api,p,prof,uid,apply)
 	return false,"Select a backpack gem."
 end
 
+local tierOrder={Common=1,Uncommon=2,Rare=3,Epic=4,Legendary=5,Exotic=6,Mini=7,Secret=8,Mega=9,Ultra=10}
 local function describe(api,p,item)
 	local lines={item.info}
 	if item.id=="Catalyst" then
@@ -184,10 +185,18 @@ local function describe(api,p,item)
 	for _,tier in ipairs(item.crates or {}) do
 		local data=api.odds(p,tier==14 and 13 or tier)
 		local names={}
-		for _,v in ipairs(data.gems) do
+		-- Sort the display copy only. Secret rolls are calculated first on the server.
+		local gems=table.clone(data.gems)
+		table.sort(gems,function(a,b)
+			local x,y=tierOrder[a.tier] or 99,tierOrder[b.tier] or 99
+			if x~=y then return x<y end
+			if a.chance~=b.chance then return a.chance>b.chance end
+			return a.name<b.name
+		end)
+		for _,v in ipairs(gems) do
 			local pct=string.format("%.10f",v.chance*100):gsub("0+$",""):gsub("%.$","")
 			if not v.normalChance and v.chance>=.0001 then pct=string.format("%.2f",v.chance*100):gsub("0+$",""):gsub("%.$","") end
-			table.insert(names,(v.name=="???" and v.tier.." ???" or v.name).."   "..pct.."%")
+			table.insert(names,(v.tier or "Other").."\t"..v.name.."   "..pct.."%")
 		end
 		local mutations={}
 		for _,v in ipairs(data.mutations) do
@@ -278,6 +287,7 @@ function Merchant.start(api)
 			if target then open:FireClient(p,target.Position,expires,epoch) end
 		end)
 		api.announce:FireAllClients("","The Collector has arrived...","Collector")
+		api.bonusDrop()
 	end
 	local function tickShop()
 		local now=os.time()

@@ -447,6 +447,8 @@ local SHOP_ITEMS = {
 	{ Id = "Lantern_Ice",   Slot = "LanternColor", Name = "Icy Blue",    Color = rgb(120, 200, 255), Price = 12000, Currency = "Cash" },
 	{ Id = "Lantern_Pink",  Slot = "LanternColor", Name = "Pink",        Color = rgb(255, 120, 200), Price = 15000, Currency = "Cash" },
 	{ Id = "Lantern_Green", Slot = "LanternColor", Name = "Toxic Green", Color = rgb(120, 255, 120), Price = 20000, Currency = "Cash" },
+	{ Id = "Lantern_White", Slot = "LanternColor", Name = "Pure White", Color = rgb(255,255,255), Price = 1000, Currency = "Gems" },
+	{ Id = "Lantern_Black", Slot = "LanternColor", Name = "Obsidian", Color = rgb(18,16,26), Glow = rgb(156,150,188), Price = 1500, Currency = "Gems" },
 	{ Id = "Lantern_Red",   Slot = "LanternColor", Name = "Blood Red",   Color = rgb(255, 50, 50),   Price = 30000, Currency = "Cash" },
 
 	-- Stairs to the upper floors
@@ -2969,7 +2971,7 @@ local function applyStyle(plot)
 		rainbow(lantern, plot.Owner ~= nil and style.LanternColor.Animated == "Rainbow")
 		local light = lantern:FindFirstChildOfClass("PointLight")
 		if light then
-			light.Color = style.LanternColor.Color
+			light.Color = style.LanternColor.Glow or style.LanternColor.Color
 		end
 	end
 end
@@ -5434,7 +5436,7 @@ end)
 ------------------------------------------------------------------
 -- free = true: no price (a crate that was already bought and got dropped)
 -- free = a number: price multiplier (Crate Rain uses 0.5 = half price)
-local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewardPaid)
+local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewardPaid, collectorBonus)
 	local r = RARITIES[rarity]
 	local price = (free == true and 0) or math.floor((r.Price or 0) * (type(free) == "number" and free or 1))
 	local crate = makeCratePart(rarity, nil)
@@ -5449,6 +5451,7 @@ local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewa
 		shine.SparkleColor = Color3.fromRGB(255,230,135)
 		shine.Parent = crate
 	end
+	if collectorBonus then crate:SetAttribute("CollectorBonus",true) end
 	crate.Parent = cratesFolder
 	if price > 0 then
 		local tag = addLabel(crate, "$" .. formatNumber(price), 110, 26, 4.5)
@@ -5476,8 +5479,8 @@ local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewa
 		if not manualDrop then questProgress(player, "Pickup") end
 	end)
 
-	task.delay(CRATE_DESPAWN, function()
-		if crate.Parent == cratesFolder then
+	task.delay(collectorBonus and 60 or CRATE_DESPAWN, function()
+		if crate.Parent == cratesFolder and not crate:GetAttribute("Taken") then
 			crate:Destroy()
 		end
 	end)
@@ -5653,6 +5656,21 @@ for i=1,#ordinary-3 do
 	local id=ordinary[i]
 	table.insert(SNOW.WorldPool,{id=id,chance=.99605*priorWeight(id)/total})
 end
+-- One independent roll per visit. Never consumes pity or triggers event announcements.
+function SNOW.CollectorDrop()
+	local totalWeight=0
+	for _,tier in ipairs(SNOW.WorldPool) do
+		totalWeight+=tier.chance*(tier.id==1 and 1 or 2)
+	end
+	local draw=math.random()*totalWeight
+	for _,tier in ipairs(SNOW.WorldPool) do
+		draw-=tier.chance*(tier.id==1 and 1 or 2)
+		if draw<0 then
+			return spawnCrateAt(tier.id,randomCratePosition(),nil,false,SNOW.HiddenDrop(tier.id),nil,true)
+		end
+	end
+end
+
 function SNOW.WorldDrop(now)
 	local rarity
 	-- Oldest deadline wins. Never replace an existing crate or exceed the cap.
@@ -6327,7 +6345,8 @@ task.spawn(function()
 		local maxCrates = crateCap(#Players:GetPlayers(), eventMax)
 		local active=0
 		for _,crate in ipairs(cratesFolder:GetChildren()) do
-			if not crate:GetAttribute("Taken") and not crate:GetAttribute("RainDrop") then active+=1 end
+			if not crate:GetAttribute("Taken") and not crate:GetAttribute("RainDrop")
+				and not crate:GetAttribute("CollectorBonus") then active+=1 end
 		end
 		if #Players:GetPlayers()>0 and active<maxCrates then SNOW.WorldDrop(time()) end
 	end
@@ -9345,7 +9364,7 @@ end
 ------------------------------------------------------------------
 Social.SaveFavorite=savePlayer
 Social.SpawnCollector=require(script.Parent:WaitForChild("CollectorService")).start({
-	world=world,tiers=RARITIES,shop=SHOP_BY_ID,profile=profile,cosmetics=cosmetics,plots=plotOf,ready=saveAllowed,
+	bonusDrop=SNOW.CollectorDrop,world=world,tiers=RARITIES,shop=SHOP_BY_ID,profile=profile,cosmetics=cosmetics,plots=plotOf,ready=saveAllowed,
 	root=getRoot,stat=getStat,carry=carrying,benchUnlocked=benchUnlocked,duration=unboxTime,update=updateBench,
 	crate=makeCratePart,startCarry=startCarry,prompt=makePrompt,announce=announceEvent,unlock=titleHooks.unlock,
 	canBuy=canBuyPaidRandom,odds=Social.CrateOdds,save=savePlayer,mark=markMutations,gemName=gemName
