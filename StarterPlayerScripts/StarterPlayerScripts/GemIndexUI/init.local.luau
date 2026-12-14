@@ -1111,8 +1111,15 @@ do
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.Name = "StoreList"
-	list.Position = UDim2.fromOffset(15, 110)
-	list.Size = UDim2.new(1, -30, 1, -122)
+	-- Leave room for the card strokes outside the rounded edges.
+	list.Position = UDim2.fromOffset(10, 110)
+	list.Size = UDim2.new(1, -25, 1, -122)
+	local inset = Instance.new("UIPadding")
+	inset.Name = "CardInset"
+	inset.PaddingLeft = UDim.new(0, 5)
+	inset.PaddingTop = UDim.new(0, 5)
+	inset.PaddingBottom = UDim.new(0, 5)
+	inset.Parent = list
 	list.ScrollingDirection = Enum.ScrollingDirection.Y
 	list.ScrollBarThickness = 6
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
