@@ -2,7 +2,7 @@
 
 ## 2026-12-15
 
-- Show “One left!” with the server crate count when one opening remains.
+- Show “One left!” without numbers when one opening remains.
 
 - Added /milestone and admin Events controls for local tests and one-round global tests on servers with three or more players.
 
