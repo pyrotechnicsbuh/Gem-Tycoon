@@ -2,6 +2,9 @@
 
 ## 2026-12-15
 
+- Added shared server crate milestones at 50 openings for 3-4 players, 75 for 5 and 100 for 6. The progress bar hides and pauses below three. All completed bench openings count, including admin crates and Crate Rain.
+- Each completion adds ten minutes of one random 2x server boost and three bonus world crates with 1.5x non-Common weights.
+
 - Cash, potions and Starter Pack receipts now save before acknowledgement. Retried receipts no longer repeat the grant or spending counters.
 - Compact HUD controls now open under More. Moved event and boost timers above touch controls. Stabilized menu sizing, enlarged mobile controls and adjusted the cosmetics grid and Store text.
 - Limited distant gem animations on the client. No prestige or loot changes.

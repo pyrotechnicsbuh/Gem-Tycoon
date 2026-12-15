@@ -20,6 +20,7 @@ local player = Players.LocalPlayer
 local event = ReplicatedStorage:WaitForChild("GemAnnounce")
 
 local STYLES = {
+	Milestone = {Title="SERVER MILESTONE!", Color=Color3.fromHex("59E9C0"), Time=6, Event=true, Small=true},
 	Discovery = { Title = "GLOBAL DISCOVERY", Color = Color3.fromHex("FFD875"), ChatOnly = true },
 	Collector={ Title="THE COLLECTOR", Color=Color3.fromHex("F4C86A"), Event=true, ChatOnly=true },
 	Suspicious = { Title="SUSPICIOUS CRATE", Color=Color3.fromRGB(211,147,255), Event=true, ChatOnly=true },
@@ -107,6 +108,7 @@ task.spawn(function()
 	while true do
 		local compact=compactTimers()
 		local y=compact and 46 or -50
+		if (workspace:GetAttribute("MilestoneGoal") or 0)>0 then y+=compact and 43 or -43 end
 		for _,row in ipairs(rows) do
 			local left=math.ceil((workspace:GetAttribute(row[1].."EndsAt") or 0)-workspace:GetServerTimeNow())
 			local t=row[3]
@@ -164,13 +166,68 @@ nextEvent.Parent = gui
 local nextCorner = Instance.new("UICorner")
 nextCorner.CornerRadius = UDim.new(0, 8)
 nextCorner.Parent = nextEvent
+local milestone=Instance.new("Frame")
+milestone.Name="ServerMilestone"
+milestone.Visible=false
+milestone.BackgroundColor3=Color3.fromRGB(25,23,37)
+milestone.BackgroundTransparency=.08
+milestone.Parent=gui
+nextCorner:Clone().Parent=milestone
+local caption=Instance.new("TextLabel")
+caption.Name="Count"
+caption.BackgroundTransparency=1
+caption.Font=Enum.Font.GothamBold
+caption.TextColor3=Color3.fromHex("FFE399")
+caption.Position=UDim2.fromOffset(5,1)
+caption.Size=UDim2.new(1,-10,0,23)
+caption.Parent=milestone
+local track=Instance.new("Frame")
+track.Position=UDim2.fromOffset(10,25)
+track.Size=UDim2.new(1,-20,0,5)
+track.BackgroundColor3=Color3.fromHex("494358")
+track.BorderSizePixel=0
+track.Parent=milestone
+nextCorner:Clone().Parent=track
+local fill=track:Clone()
+fill.Name="Progress"
+fill.Position=UDim2.new()
+fill.BackgroundColor3=Color3.fromHex("59E9C0")
+fill.Parent=track
 local function placeCountdown()
 	local compact=compactTimers()
+	local goal=workspace:GetAttribute("MilestoneGoal") or 0
+	local count=workspace:GetAttribute("MilestoneOpened") or 0
+	local active=goal>0 and not player:GetAttribute("MenuCoversBuffs")
+	local width=compact and 162 or 190
+	milestone.Visible=active
+	milestone.Size=UDim2.fromOffset(width,37)
+	milestone.AnchorPoint=Vector2.new(1,compact and 0 or 1)
+	milestone.Position=compact and UDim2.new(1,-12,0,8) or UDim2.new(1,-12,1,-50)
+	if active then
+		caption.TextSize=compact and 13 or 15
+		caption.Text=count>=goal and "Open 1 crate for bonus!" or ("Server crates   %d/%d"):format(count,goal)
+		fill.Visible=count>0
+		fill.Size=UDim2.fromScale(math.min(1,count/goal),1)
+	end
 	nextEvent.AnchorPoint=Vector2.new(1,compact and 0 or 1)
-	nextEvent.Position=compact and UDim2.new(1,-12,0,8) or UDim2.new(1,-12,1,-12)
-	nextEvent.Size=UDim2.fromOffset(compact and 162 or 190,32)
+	nextEvent.Position=compact and UDim2.new(1,-12,0,active and 51 or 8) or UDim2.new(1,-12,1,-12)
+	nextEvent.Size=UDim2.fromOffset(width,32)
 	nextEvent.TextSize=compact and 14 or 16
+	if compact and active then
+		timer.AnchorPoint=Vector2.new(1,0)
+		timer.Position=nextEvent.Position
+		timer.Size=nextEvent.Size
+		timer.TextSize=14
+	else
+		timer.AnchorPoint=Vector2.new(.5,0)
+		timer.Position=UDim2.new(.5,0,0,10)
+		timer.Size=UDim2.fromOffset(300,40)
+		timer.TextSize=22
+	end
 end
+workspace:GetAttributeChangedSignal("MilestoneOpened"):Connect(placeCountdown)
+workspace:GetAttributeChangedSignal("MilestoneGoal"):Connect(placeCountdown)
+player:GetAttributeChangedSignal("MenuCoversBuffs"):Connect(placeCountdown)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeCountdown)
 placeCountdown()
 

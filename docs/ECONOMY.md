@@ -27,3 +27,9 @@ Each successful arrival adds one silent world crate outside the normal cap. It e
 Run node simulations/prestige.cjs for exact independent base-roll odds. Each row assumes no copy in inventory and repeated openings of that specific crate. Secret checks reduce the remaining regular probability. Median and P90 give the minimum openings for 50% and 90% cumulative success. No random sampling, seed or sampling uncertainty applies. These are individual item counts, excluding boosts, crate acquisition, pity, event changes, theft, other requirements, cash and elapsed time.
 
 Prestige 9 Pharaoh's Mask takes 46 Ancient openings at the median and 153 at P90. Compare live time to acquire crates and time waiting on cash before tuning. The server defines AncientCoin twice. Studio uses the later Collector entry, which the report mirrors. Changing that ID could affect saved inventory and needs a separate review.
+
+## Shared server milestones
+
+Each completed workbench opening adds one, including Auto Open, Crate Rain and admin-created crates. No credit for spawning or collecting a crate. The server goal is 50 for 3-4 players, 75 for 5 and 100 for 6. Below three the milestone pauses and hides, leaving the ordinary event timer alone. Progress lasts until the server closes. If departures lower the target below the current count, the next successful opening triggers one payout and excess carries forward.
+
+The server picks Luck, Mutation Chance or Unboxing Speed uniformly and adds 600 seconds at 2x. Existing time stacks. Three independent world rolls use the Collector bonus rules (normal prices, standard hidden-drop checks, 60 seconds to pick up, outside the ordinary cap). Each tier above Common has 1.5 times its original weight before normalization. The Collector keeps its 2x weighting. Neither affects pity or prestige. Run tests/server-milestones.luau in the Studio Edit command bar with synced scripts for isolated population and payout checks.

@@ -3841,6 +3841,7 @@ local function onBench(plot, i, player)
 		Social.RecordGem(prof,gem,"pull")
 		markFound(player, gem.Id)
 		markMutations(player, gem)
+		Social.CountOpening()
 		questProgress(player, "Unbox")
 		local prof = profile[player]
 		if prof then prof.Unboxed = (prof.Unboxed or 0) + 1 end
@@ -5729,15 +5730,18 @@ for i=1,#ordinary-3 do
 	local id=ordinary[i]
 	table.insert(SNOW.WorldPool,{id=id,chance=.99605*priorWeight(id)/total})
 end
--- One independent roll per visit. Never consumes pity or triggers event announcements.
+-- Extra world drops never consume pity or replace scheduled crates.
 function SNOW.CollectorDrop()
+	return SNOW.BonusDrop(2)
+end
+function SNOW.BonusDrop(multiplier)
 	local totalWeight=0
 	for _,tier in ipairs(SNOW.WorldPool) do
-		totalWeight+=tier.chance*(tier.id==1 and 1 or 2)
+		totalWeight+=tier.chance*(tier.id==1 and 1 or multiplier)
 	end
 	local draw=math.random()*totalWeight
 	for _,tier in ipairs(SNOW.WorldPool) do
-		draw-=tier.chance*(tier.id==1 and 1 or 2)
+		draw-=tier.chance*(tier.id==1 and 1 or multiplier)
 		if draw<0 then
 			return spawnCrateAt(tier.id,randomCratePosition(),nil,false,SNOW.HiddenDrop(tier.id),nil,true)
 		end
@@ -7405,6 +7409,57 @@ local function addServerLuck(seconds)
 	workspace:SetAttribute("ServerLuckEndsAt", workspace:GetServerTimeNow() + (Social.ServerLuckUntil - os.time()))
 end
 Social.AddServerLuck = addServerLuck
+
+-- Shared by purchases, admin boosts and milestones. Extend an existing boost
+-- without resetting the unboxing speed accounting window.
+function Social.ExtendBoost(key,seconds)
+	if key=="ServerLuck" then addServerLuck(seconds) return end
+	if key~="ServerSpeed" and key~="ServerMutation" then return end
+	local now=os.time()
+	local field=key.."Until"
+	if key=="ServerSpeed" and (Social[field] or 0)<=now then Social.ServerSpeedStart=now end
+	Social[field]=math.max(now,Social[field] or 0)+seconds
+	workspace:SetAttribute(key.."EndsAt",workspace:GetServerTimeNow()+Social[field]-now)
+end
+
+-- Live server only. Population changes never award a boost by themselves.
+do
+	local progress=0
+	local boosts={{"ServerLuck","Luck"},{"ServerMutation","Mutation Chance"},{"ServerSpeed","Unboxing Speed"}}
+	local function goalFor(count)
+		if count<3 then return 0 end
+		if count<=4 then return 50 end
+		return count==5 and 75 or 100
+	end
+	local function publish()
+		workspace:SetAttribute("MilestoneGoal",goalFor(#Players:GetPlayers()))
+		workspace:SetAttribute("MilestoneOpened",progress)
+	end
+	Players.PlayerAdded:Connect(publish)
+	-- GetPlayers reflects the smaller roster once the player has been removed.
+	Players.ChildRemoved:Connect(publish)
+	publish()
+
+	local function reward()
+		local boost=boosts[math.random(#boosts)]
+		Social.ExtendBoost(boost[1],600)
+		for _=1,3 do
+			SNOW.BonusDrop(1.5)
+		end
+		announceEvent:FireAllClients("", "2x "..boost[2].." for 10 minutes! 3 bonus crates dropped around the island.", "Milestone")
+	end
+	function Social.CountOpening()
+		local goal=goalFor(#Players:GetPlayers())
+		if goal==0 then return end
+		progress+=1
+		if progress>=goal then
+			progress-=goal -- keep excess openings if the population fell mid-round
+			task.defer(reward)
+		end
+		publish()
+	end
+end
+
 Social.CrateRain = startCrateRain
 
 -- id is "Snowstorm" (pay Cash) or "Snowstorm:Robux" (pay Robux)
@@ -7446,15 +7501,7 @@ for _, s in ipairs(SUMMONS) do
 end
 CashShop.grantSummon = function(player, summon)
 	if summon.Id == "ServerSpeed" or summon.Id == "ServerMutation" or summon.Id == "ServerLuck" then
-		local now = os.time()
-		if summon.Id == "ServerLuck" then
-			addServerLuck(SERVER_BOOST_SECONDS)
-		else
-			local key = summon.Id.."Until"
-			if summon.Id == "ServerSpeed" and (Social[key] or 0) <= now then Social.ServerSpeedStart = now end
-			Social[key] = math.max(now,Social[key] or 0) + SERVER_BOOST_SECONDS
-			workspace:SetAttribute(summon.Id.."EndsAt", workspace:GetServerTimeNow()+Social[key]-now)
-		end
+		Social.ExtendBoost(summon.Id,SERVER_BOOST_SECONDS)
 		announceEvent:FireAllClients(player.Name, summon.Name.." for everyone for 30 minutes!", summon.Id)
 		return
 	end
@@ -10178,16 +10225,7 @@ do
 			local p=Players:GetPlayerByUserId(packet.wake)
 			if p then task.spawn(Social.Mail.read,p) end
 		elseif packet.timed then
-			local key=packet.timed
-			local now=os.time()
-			local seconds=packet.minutes*60
-			if key=="ServerLuck" then Social.AddServerLuck(seconds)
-			elseif key=="ServerSpeed" or key=="ServerMutation" then
-				local k=key.."Until"
-				if key=="ServerSpeed" and (Social[k] or 0)<=now then Social.ServerSpeedStart=now end
-				Social[k]=math.max(now,Social[k] or 0)+seconds
-				workspace:SetAttribute(key.."EndsAt",workspace:GetServerTimeNow()+Social[k]-now)
-			end
+			Social.ExtendBoost(packet.timed,packet.minutes*60)
 		elseif packet.moderate then
 			local p=Players:GetPlayerByUserId(packet.uid)
 			if p then
