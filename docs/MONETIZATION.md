@@ -37,3 +37,9 @@ In Player tools, select a player or search by username, then choose View purchas
 GemPurchaseHistory_v1 uses u_<UserId> for up to 100 recent records per buyer. Studio uses GemPurchaseHistory_Test_v1. New developer receipts record PurchaseId, product, CurrencySpent when available, UTC processing time and the handler outcome. Granted means the callback returned PurchaseGranted. Verify saved inventory separately. Pending and Error can be retried under the same ID. Successful pass prompts use the pass ID without a price. Rewarded ads are excluded.
 
 Writes are asynchronous and best effort. A missing row does not rule out payment. Use the Roblox sales export for actual sales and timestamps. No historical backfill. Test duplicate receipts, successful retry, DataStore failures and unauthorized reads in an isolated experience before release.
+
+### Global purchases
+
+Open Player tools > Global purchases without selecting a player. Reopen to refresh. This is a snapshot of the latest 100 logged records across servers by processing time. Names fall back to user IDs when unavailable. The same receipt updates its row, and separate buyers of the same pass remain distinct.
+
+Within each history store, recent_0 through recent_3 partition activity by buyer ID modulo four. Each holds up to 100 records. Reads merge the four lists and fail if any read fails. Writes run independently of player history, so a failed write may leave the views out of sync. The global list starts with new activity after deployment.

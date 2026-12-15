@@ -6644,39 +6644,75 @@ end
 do
 	local studio=game:GetService("RunService"):IsStudio()
 	local db=DataStoreService:GetDataStore(studio and "GemPurchaseHistory_Test_v1" or "GemPurchaseHistory_v1")
+	local shards=4
+	local function newer(a,b)
+		return (a.ms or a.time*1000)>(b.ms or b.time*1000)
+	end
 	function Social.MergePurchase(rows,entry)
 		rows=rows or {}
 		for i,old in ipairs(rows) do
-			if old.key==entry.key then
-				if old.status=="Granted" or old.time>entry.time then return rows end
+			if old.key==entry.key and (not old.uid or old.uid==entry.uid) then
+				if old.status=="Granted" or old.status=="Pass bought"
+					or (entry.status~="Granted" and newer(old,entry)) then return rows end
 				table.remove(rows,i)
 				break
 			end
 		end
-		table.insert(rows,1,entry)
+		table.insert(rows,entry)
+		table.sort(rows,newer)
 		while #rows>100 do table.remove(rows) end
 		return rows
 	end
-	function Social.LogPurchase(uid,entry)
-		entry.time=os.time()
-		task.spawn(function()
-			for attempt=1,3 do
-				local ok=pcall(function()
-					db:UpdateAsync("u_"..uid,function(rows)
-						return Social.MergePurchase(rows,entry),{uid}
-					end)
+	local function write(key,entry,owners)
+		for attempt=1,3 do
+			local ok=pcall(function()
+				db:UpdateAsync(key,function(rows)
+					return Social.MergePurchase(rows,entry),owners
 				end)
-				if ok then return end
-				task.wait(attempt)
+			end)
+			if ok then return end
+			task.wait(attempt)
+		end
+		warn("Purchase history write failed",key,entry.key)
+	end
+	function Social.LogPurchase(uid,entry)
+		entry.ms=DateTime.now().UnixTimestampMillis
+		entry.time=math.floor(entry.ms/1000)
+		entry.uid=uid
+		local player=Players:GetPlayerByUserId(uid)
+		entry.username=player and player.Name
+		if entry.status=="Pass bought" then
+			if entry.product==VIP_GAMEPASS_ID then entry.item="VIP" end
+			for _,pass in ipairs(GAMEPASSES) do
+				if entry.product==pass.Id then entry.item=pass.Name end
 			end
-			warn("Purchase history write failed",uid,entry.key)
+		elseif GIFT_PRODUCTS[entry.product] then
+			entry.item="Gift: "..PASS_BY_KEY[GIFT_PRODUCTS[entry.product]].Name
+		end
+		task.spawn(write,"u_"..uid,entry,{uid})
+		-- Partition by buyer so all retries hit the same shard. Keep writes independent.
+		task.spawn(function()
+			local row=table.clone(entry)
+			if not row.username then
+				local ok,name=pcall(Players.GetNameFromUserIdAsync,Players,uid)
+				if ok then row.username=name end
+			end
+			write("recent_"..(uid%shards),row,{})
 		end)
 	end
 	function Social.ReadPurchases(uid)
 		local ok,rows=pcall(function()
 			local options=Instance.new("DataStoreGetOptions")
 			options.UseCache=false
-			return db:GetAsync("u_"..uid,options)
+			if uid then return db:GetAsync("u_"..uid,options) end
+			local combined={}
+			for i=0,shards-1 do
+				local part=db:GetAsync("recent_"..i,options)
+				for _,row in ipairs(part or {}) do table.insert(combined,row) end
+			end
+			table.sort(combined,newer)
+			while #combined>100 do table.remove(combined) end
+			return combined
 		end)
 		if not ok then return {ok=false,msg="History unavailable. Please try again."} end
 		return {ok=true,rows=rows or {}}
@@ -10226,8 +10262,9 @@ do
 	Players.PlayerRemoving:Connect(function(p) selections[p]=nil end)
 	service.OnServerInvoke=function(admin,action,input,token,requestId)
 		if not isAdmin(admin) then return reply(false,"Admin only") end
-		if action=="History" then
+		if action=="History" or action=="GlobalHistory" then
 			if onCooldown("history"..admin.UserId,2) then return reply(false,"Please wait two seconds.") end
+			if action=="GlobalHistory" then return Social.ReadPurchases(nil) end
 			local selection=selections[admin]
 			if selection and selection.token==token and selection.id==input then
 				return Social.ReadPurchases(input)

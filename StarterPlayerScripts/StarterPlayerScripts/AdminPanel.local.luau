@@ -406,35 +406,41 @@ do
 	layout.SortOrder=Enum.SortOrder.LayoutOrder
 	layout.Padding=UDim.new(0,6)
 	local store=require(ReplicatedStorage:WaitForChild("RobuxStore"))
-	button(tools,"View purchases",Violet,function()
-		if busy or (recipient and recipient.group) then return end
+	local function showHistory(global)
+		if busy or (not global and recipient and recipient.group) then return end
 		local uid=recipient and recipient.id or target and target.UserId
-		if not uid then report("Select a player first.",false) return end
-		local name=recipient and recipient.name or target.Name
+		if not global and not uid then report("Select a player first.",false) return end
+		local name=recipient and recipient.name or target and target.Name
 		busy=true
-		local result=invoke("History",uid,recipient and recipient.token)
+		local result=global and invoke("GlobalHistory") or invoke("History",uid,recipient and recipient.token)
 		busy=false
 		if not result.ok then report(result.msg,false) return end
 		for _,c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
-		title.Text="PURCHASES   /   @"..name.."   •   "..uid
+		title.Text=global and "GLOBAL PURCHASES   /   NEWEST FIRST" or "PURCHASES   /   @"..name.."   •   "..uid
 		if #result.rows==0 then title.Text..="   •   No recorded purchases" end
 		for i,entry in ipairs(result.rows) do
 			local card=make("Frame",list,"Record",0,0,850,70,CARD)
 			card.LayoutOrder=i
 			card.ZIndex=22
 			local product=store.ByProduct[entry.product]
-			local item=product and (product.Item.Name or product.Item.Key) or (entry.status=="Pass bought" and "Pass" or "Product")
+			local item=entry.item or product and (product.Item.Name or product.Item.Key) or (entry.status=="Pass bought" and "Pass" or "Product")
 			local cost=entry.robux and ("R$ "..entry.robux) or "Price unavailable"
 			label(card,14,4,186,30,os.date("!%Y-%m-%d %H:%M:%S",entry.time),WHITE,15).ZIndex=23
 			label(card,206,4,349,30,item.."  #"..entry.product,WHITE,14).ZIndex=23
 			label(card,560,4,140,30,cost,GOLD,14).ZIndex=23
 			local color=entry.status=="Granted" or entry.status=="Pass bought"
 			label(card,706,4,136,30,entry.status,color and Color3.fromRGB(126,242,179) or GOLD,15).ZIndex=23
-			label(card,14,34,815,28,entry.key,MUTED,14).ZIndex=23
+			if global then
+				local buyer=(entry.username and "@"..entry.username or "User").."  •  "..entry.uid
+				label(card,14,34,339,28,buyer,Color3.fromRGB(205,186,255),14).ZIndex=23
+			end
+			label(card,global and 360 or 14,34,global and 475 or 815,28,entry.key,MUTED,14).ZIndex=23
 		end
 		list.CanvasPosition=Vector2.zero
 		history.Visible=true
-	end)
+	end
+	button(tools,"View purchases",Violet,function() showHistory(false) end)
+	button(tools,"Global purchases",Violet,function() showHistory(true) end)
 end
 
 -- Moderation (acts on the player picked at the top)
