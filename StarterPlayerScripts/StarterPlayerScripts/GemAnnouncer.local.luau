@@ -205,7 +205,8 @@ local function placeCountdown()
 	milestone.Position=compact and UDim2.new(1,-12,0,8) or UDim2.new(1,-12,1,-50)
 	if active then
 		caption.TextSize=compact and 13 or 15
-		caption.Text=count>=goal and "Open 1 crate for bonus!" or ("Server crates   %d/%d"):format(count,goal)
+		local title=count==goal-1 and "One left!" or "Server crates"
+		caption.Text=count>=goal and "Open 1 crate for bonus!" or ("%s   %d/%d"):format(title,count,goal)
 		fill.Visible=count>0
 		fill.Size=UDim2.fromScale(math.min(1,count/goal),1)
 	end

@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 
+- Show “One left!” with the server crate count when one opening remains.
+
 - Added /milestone and admin Events controls for local tests and one-round global tests on servers with three or more players.
 
 - Added shared server crate milestones at 50 openings for 3-4 players, 75 for 5 and 100 for 6. The progress bar hides and pauses below three. All completed bench openings count, including admin crates and Crate Rain.
