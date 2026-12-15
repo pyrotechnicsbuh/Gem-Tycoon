@@ -214,13 +214,14 @@ local sendButton=btn(dialog,"Send",192,155,286,43,GREEN,"Send gift",function()
 end)
 local mainMenu=player.PlayerGui:WaitForChild("GemIndexUI"):WaitForChild("Panel")
 local function syncAdminButton()
-	open.Visible=not frame.Visible and not mainMenu.Visible
+	open.Visible=not frame.Visible and not mainMenu.Visible and not open:GetAttribute("QuickHidden")
 end
+open:GetAttributeChangedSignal("QuickHidden"):Connect(syncAdminButton)
 mainMenu:GetPropertyChangedSignal("Visible"):Connect(syncAdminButton)
 syncAdminButton()
 frame:GetPropertyChangedSignal("Visible"):Connect(function()
 	gui.DisplayOrder=frame.Visible and 40 or 0
-	open.Visible=not frame.Visible and not mainMenu.Visible
+	syncAdminButton()
 	if not frame.Visible then cancel() end
 end)
 choose(player)

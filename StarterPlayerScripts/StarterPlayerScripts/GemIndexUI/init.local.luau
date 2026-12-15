@@ -167,6 +167,7 @@ local function makePage(name, order)
 	tab.LayoutOrder = order
 	tab.BackgroundColor3 = TAB_OFF
 	tab.Text = name
+	tab.Name = name.."Tab"
 	tab.TextColor3 = Color3.new(1, 1, 1)
 	tab.Font = Enum.Font.GothamBlack
 	tab.TextScaled = true
@@ -196,7 +197,7 @@ showTab("Gem Index")
 local closeButton = Instance.new("TextButton")
 closeButton.AnchorPoint = Vector2.new(1, 0)
 closeButton.Position = UDim2.new(1, -10, 0, 10)
-closeButton.Size = UDim2.fromOffset(36, 36)
+closeButton.Size = UDim2.fromOffset(42, 42)
 closeButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
 closeButton.Text = "X"
 closeButton.TextColor3 = Color3.new(1, 1, 1)
@@ -298,7 +299,7 @@ gridPad.PaddingRight = UDim.new(0, 10)
 gridPad.PaddingBottom = UDim.new(0, 10)
 gridPad.Parent = grid
 local gridLayout = Instance.new("UIGridLayout")
-gridLayout.CellSize = UDim2.new(.2,-10,0,172)
+gridLayout.CellSize = UDim2.new(.2,-10,0,188)
 gridLayout.CellPadding = UDim2.fromOffset(10, 10)
 gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 gridLayout.Parent = grid
@@ -356,7 +357,7 @@ end
 
 for i, slot in ipairs(shopCatalog.Slots) do
 	local button = Instance.new("TextButton")
-	button.Size = UDim2.new(1, -6, 0, 38)
+	button.Size = UDim2.new(1, -6, 0, 48)
 	button.LayoutOrder = i
 	button.BackgroundColor3 = Color3.fromRGB(45, 42, 55)
 	button.Text = slot.Name
@@ -484,13 +485,15 @@ renderGrid = function()
 			price.TextColor3 = owned and Color3.fromRGB(170, 170, 170) or Color3.fromRGB(150, 230, 150)
 			price.Font = Enum.Font.Gotham
 			price.TextSize = 15
+			M.fit(price,15)
 			price.Parent = card
 
 			local action = Instance.new("TextButton")
 			action.Position = UDim2.fromOffset(8, 132)
-			action.Size = UDim2.new(1, -16, 0, 32)
+			action.Size = UDim2.new(1, -16, 0, 48)
 			action.Font = Enum.Font.GothamBlack
 			action.TextSize = 16
+			M.fit(action,16)
 			action.TextColor3 = Color3.new(1, 1, 1)
 			action.Parent = card
 			corner(action, 8)
@@ -1650,6 +1653,10 @@ do
 		local d = label(c, desc, 14, Color3.new(1, 1, 1))
 		d.Position = UDim2.fromOffset(12, 40)
 		d.Size = UDim2.new(1, -room, 0, 80)
+		d.TextScaled=true
+		local descLimit=Instance.new("UITextSizeConstraint")
+		descLimit.MaxTextSize=14
+		descLimit.Parent=d
 		d.TextYAlignment = Enum.TextYAlignment.Top
 		local b = buyButton(c, "Buy")
 		b.Position = UDim2.new(0, 12, 1, -52)
@@ -3344,18 +3351,41 @@ do
 	end
 	gui.ChildAdded:Connect(addScale)
 	-- A scale-only panel would shrink twice on phones. Size it in logical pixels.
+	-- Fixed-size page contents can scale separately from the shared touch targets.
+	local innerScales={}
+	for name,page in pairs(pages) do
+		if name~="Store" and name~="Stats" then
+			innerScales[name]=Instance.new("UIScale",page)
+		end
+	end
 	local function fitMenu()
 		local view=gui.AbsoluteSize
 		if view.X<1 or view.Y<1 then return end
 		local compact=view.X<1000 or view.Y<620
-		local reading=pages.Store.Visible or pages.Stats.Visible
 		local scale=panel:FindFirstChildOfClass("UIScale")
 		if not scale then return end
+		local factor=compact and math.clamp(view.X/420,.8,1) or currentScale()
+		for name,inner in pairs(innerScales) do
+			local ratio=math.min(1,currentScale()/factor)
+			if compact and (name=="Gem Index" or name=="Shop") then
+				local minimum=name=="Shop" and 520 or 590
+				ratio=math.min(1,(view.X-22)/(minimum*factor))
+			end
+			if name=="Shop" then
+				local logicalWidth=compact and math.min(1250,(view.X-22)/factor)/ratio or view.X*.92
+				local columns=math.clamp(math.floor((logicalWidth-226)/145),1,5)
+				gridLayout.CellSize=UDim2.new(1/columns,-10,0,188)
+			end
+			inner.Scale=ratio
+			local inset=math.ceil(58*(1-ratio))
+			local page=pages[name]
+			page.Position=UDim2.fromOffset(0,inset)
+			page.Size=UDim2.new(1/ratio,0,1/ratio,-inset/ratio)
+		end
 		if compact then
-			local factor=reading and math.clamp(view.X/420,.76,1) or currentScale()
 			scale.Scale=factor
 			local w=math.min(1250,(view.X-22)/factor)
-			local h=math.min(680,(view.Y-16)/factor)
+			local h=(view.Y-16)/factor
 			panel.Size=UDim2.fromOffset(w,h)
 			local width=math.max(100,math.floor((w-70)/9)-8)
 			for _,tab in pairs(tabButtons) do tab.Size=UDim2.fromOffset(width,40) end
@@ -3369,8 +3399,6 @@ do
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitMenu)
-	pages.Store:GetPropertyChangedSignal("Visible"):Connect(fitMenu)
-	pages.Stats:GetPropertyChangedSignal("Visible"):Connect(fitMenu)
 	fitMenu()
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		local value = currentScale()

@@ -112,7 +112,8 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 	local function render(reset)
 		if not visible() or not catalog or not state then return end
 		local scale=panel:FindFirstChildOfClass("UIScale")
-		local width=math.floor(page.AbsoluteSize.X/(scale and scale.Scale or 1))
+		local inner=page:FindFirstChildOfClass("UIScale")
+		local width=math.floor(page.AbsoluteSize.X/((scale and scale.Scale or 1)*(inner and inner.Scale or 1)))
 		if width<300 then return end
 		local sidebar=math.clamp(math.floor(width*.173),139,193)
 		side.Size=UDim2.new(0,sidebar,1,-74)

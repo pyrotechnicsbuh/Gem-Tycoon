@@ -2,6 +2,10 @@
 
 ## 2026-12-15
 
+- Cash, potions and Starter Pack receipts now save before acknowledgement. Retried receipts no longer repeat the grant or spending counters.
+- Compact HUD controls now open under More. Moved event and boost timers above touch controls. Stabilized menu sizing, enlarged mobile controls and adjusted the cosmetics grid and Store text.
+- Limited distant gem animations on the client. No prestige or loot changes.
+
 - Added Global purchases under Player tools for the latest 100 purchase records across servers.
 
 - Added personal records to Stats for rarest bench pull, highest gem income, biggest successful gem steal and most mutations. Existing holdings can seed income and stack records. Earlier pulls and steals cannot be reconstructed.

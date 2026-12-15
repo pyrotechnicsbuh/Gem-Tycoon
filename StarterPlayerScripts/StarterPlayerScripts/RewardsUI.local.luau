@@ -334,8 +334,9 @@ local mainMenu=player.PlayerGui:WaitForChild("GemIndexUI"):WaitForChild("Panel")
 local function syncRewardsLayer()
 	local active=panel.Visible or calendar.Visible
 	gui.DisplayOrder=active and 20 or 0
-	open.Visible=not active and not mainMenu.Visible
+	open.Visible=not active and not mainMenu.Visible and not open:GetAttribute("QuickHidden")
 end
+open:GetAttributeChangedSignal("QuickHidden"):Connect(syncRewardsLayer)
 mainMenu:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)
 panel:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)
 calendar:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)

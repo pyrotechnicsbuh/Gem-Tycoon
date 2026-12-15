@@ -43,3 +43,9 @@ Writes are asynchronous and best effort. A missing row does not rule out payment
 Open Player tools > Global purchases without selecting a player. Reopen to refresh. This is a snapshot of the latest 100 logged records across servers by processing time. Names fall back to user IDs when unavailable. The same receipt updates its row, and separate buyers of the same pass remain distinct.
 
 Within each history store, recent_0 through recent_3 partition activity by buyer ID modulo four. Each holds up to 100 records. Reads merge the four lists and fail if any read fails. Writes run independently of player history, so a failed write may leave the views out of sync. The global list starts with new activity after deployment.
+
+## Store retry tests
+
+Cash, potion and Starter Pack grants share Profile.StoreReceipts, persisted with the reward. A failed save keeps the receipt pending. Retries reuse the grant and spending totals. An older save missing a confirmed receipt is rejected. This applies to newly processed purchases. Existing gem and Mythic receipt keys stay separate.
+
+Run tests/store-retry.luau in the Studio Edit command bar with Script Sync current. It extracts the receipt functions and uses fake profile, currency, time and persistence. It makes no purchases or DataStore calls. Separately test reconnects and simultaneous servers in an isolated experience.

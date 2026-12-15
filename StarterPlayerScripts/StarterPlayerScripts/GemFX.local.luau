@@ -39,17 +39,26 @@ RunService.RenderStepped:Connect(function()
 		local light = part:FindFirstChildOfClass("PointLight")
 		if light then light.Color = c end
 	end
+	local camera=workspace.CurrentCamera
+	local eye=camera and camera.CFrame.Position
 	for weld,orbit in pairs(orbits) do
 		local root=orbit.root
 		if not weld.Parent or not root:IsDescendantOf(world) then orbits[weld]=nil
-		elseif root.Anchored and workspace.CurrentCamera and (root.Position-workspace.CurrentCamera.CFrame.Position).Magnitude<105 then
+		elseif root.Anchored and eye and (root.Position-eye).Magnitude<105 then
 			weld.C0=CFrame.Angles(0,t*orbit.speed,0)*orbit.base
 		end
 	end
 	for part, info in pairs(gems) do
 		if not part.Parent then
 			gems[part] = nil
-		elseif part.Anchored then
+		elseif part.Anchored and eye then
+			-- Far displays keep their pose. Sample visible distant animation at 10 Hz.
+			local distance=(info.Base.Position-eye).Magnitude
+			if distance>105 then
+				if distance>300 or t<(info.nextFrame or 0) then continue end
+				info.nextFrame=t+.1
+				if not select(2,camera:WorldToViewportPoint(info.Base.Position)) then continue end
+			end
 			-- slow float: drifts up and down about 0.35 studs every ~7 seconds, slow turn
 			local bob = math.sin(t * 0.9 + info.Phase) * 0.35
 			local spin = (t * 0.3 + info.Phase) % (math.pi * 2)

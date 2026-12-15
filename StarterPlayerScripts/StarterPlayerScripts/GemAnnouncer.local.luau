@@ -76,7 +76,11 @@ local timerCorner = Instance.new("UICorner")
 timerCorner.CornerRadius = UDim.new(0, 10)
 timerCorner.Parent = timer
 
--- Server Luck timer (bottom right, above the next event timer)
+-- Keep timers above touch controls on short and narrow screens.
+local function compactTimers()
+	return gui.AbsoluteSize.Y<470 or gui.AbsoluteSize.X<600
+end
+-- Server Luck timer
 local luckTimer = Instance.new("TextLabel")
 luckTimer.AnchorPoint = Vector2.new(1, 1)
 luckTimer.Position = UDim2.new(1, -12, 1, -50)
@@ -101,15 +105,19 @@ task.spawn(function()
 		if i==3 then t.TextColor3=Color3.fromRGB(105,201,255) t.BackgroundColor3=Color3.fromRGB(19,33,60) end
 	end
 	while true do
-		local y=-50
+		local compact=compactTimers()
+		local y=compact and 46 or -50
 		for _,row in ipairs(rows) do
 			local left=math.ceil((workspace:GetAttribute(row[1].."EndsAt") or 0)-workspace:GetServerTimeNow())
 			local t=row[3]
 			t.Visible=left>0 and not game.Players.LocalPlayer:GetAttribute("MenuCoversBuffs")
 			if left>0 then
-				t.Position=UDim2.new(1,-12,1,y)
+				t.AnchorPoint=Vector2.new(1,compact and 0 or 1)
+				t.Position=UDim2.new(1,-12,compact and 0 or 1,y)
+				t.Size=UDim2.fromOffset(compact and 184 or 228,32)
+				t.TextSize=compact and 13 or 16
 				t.Text=string.format("Server %s x2  %d:%02d",row[2],math.floor(left/60),left%60)
-				y-=36
+				y+=compact and 36 or -36
 			end
 		end
 		task.wait(.5)
@@ -156,6 +164,15 @@ nextEvent.Parent = gui
 local nextCorner = Instance.new("UICorner")
 nextCorner.CornerRadius = UDim.new(0, 8)
 nextCorner.Parent = nextEvent
+local function placeCountdown()
+	local compact=compactTimers()
+	nextEvent.AnchorPoint=Vector2.new(1,compact and 0 or 1)
+	nextEvent.Position=compact and UDim2.new(1,-12,0,8) or UDim2.new(1,-12,1,-12)
+	nextEvent.Size=UDim2.fromOffset(compact and 162 or 190,32)
+	nextEvent.TextSize=compact and 14 or 16
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeCountdown)
+placeCountdown()
 
 task.spawn(function()
 	while true do

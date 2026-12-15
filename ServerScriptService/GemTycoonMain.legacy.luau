@@ -9215,6 +9215,7 @@ SNOW.WipeSave = function(key,spent)
 					PermanentGear = p.PermanentGear,           -- Starter Pack's Fusion Coil
 					StarterBought = p.StarterBought,           -- so it isn't offered again
 					GemPackReceipts = p.GemPackReceipts,
+					StoreReceipts = p.StoreReceipts,
 					DonationReceipts = p.DonationReceipts,
 					ProductRobux = p.ProductRobux,
 					RobuxSpent = math.max(p.RobuxSpent or 0,spent or 0),                 -- Top Donators board
@@ -9489,6 +9490,8 @@ local function savePlayer(player, leaving)
 	}
 	data.Profile.PendingCrates=table.clone(data.Profile.PendingCrates or {})
 	data.Profile.GemPackReceipts=table.clone(data.Profile.GemPackReceipts or {})
+	data.Profile.StoreReceipts=table.clone(data.Profile.StoreReceipts or {})
+	if data.Profile.Boosts then data.Profile.Boosts=table.clone(data.Profile.Boosts) end
 	data.Profile.AdReceipts=table.clone(data.Profile.AdReceipts or {})
 	-- Physical Store slots are rebuilt from the queue. Never save a second copy.
 	data.Profile.StoreMythics=table.clone(data.Profile.StoreMythics or {})
@@ -9513,6 +9516,10 @@ local function savePlayer(player, leaving)
 					if not data.Profile.StoreMythicReceipts[key] then return nil end
 				end
 				if (old.Profile.LoginCount or 0)>(data.Profile.LoginCount or 0) then return nil end
+				-- Reject snapshots taken before a confirmed Store purchase.
+				for id in pairs(old.Profile.StoreReceipts or {}) do
+					if not data.Profile.StoreReceipts[id] then return nil end
+				end
 				-- An older autosave must never undo a confirmed Gem purchase.
 				for id in pairs(old.Profile.GemPackReceipts or {}) do
 					if not data.Profile.GemPackReceipts[id] then return nil end
@@ -9633,6 +9640,50 @@ function Social.GemPackReceipt(player,receipt,pack)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
+-- Store rewards and their receipt IDs share a save. Do not yield between checking
+-- the ID and recording the grant. A retry after a failed save only retries persistence.
+function Social.StoreReceipt(player,receipt,entry,storeConfig)
+	local pending=Enum.ProductPurchaseDecision.NotProcessedYet
+	local prof,plot=profile[player],plotOf[player]
+	if not prof or not saveAllowed[player] or not receipt.PurchaseId then return pending end
+	local id=tostring(receipt.PurchaseId)
+	prof.StoreReceipts=prof.StoreReceipts or {}
+	if not prof.StoreReceipts[id] then
+		if not plot or plot.Owner~=player then return pending end
+		local item=entry.Item
+		local message
+		if entry.Kind=="Starter" then
+			local ok,already=Social.GrantStarter(player,prof,item)
+			if not ok then return pending end
+			if not already then message="Starter Pack unlocked! Cash, Gems, permanent Fusion Coil and a fast Epic crate" end
+		elseif entry.Kind=="Cash" then
+			local cash=getStat(player,"Cash")
+			if not cash then return pending end
+			local income=math.max(plotIncome(plot),prof.PriceIncome or 0)
+			local amount=math.max(item.Min,math.floor(income*item.IncomeMinutes*60))
+			message=item.Name..": +$"..formatNumber(amount)
+			cash.Value+=amount
+		elseif entry.Kind=="Potion" then
+			prof.Boosts=prof.Boosts or {}
+			local now=os.time()
+			local ends=math.max(prof.Boosts[item.Boost] or 0,now)+item.Minutes*60
+			local expires=math.min(ends,now+storeConfig.PotionMaxMinutes*60)
+			message=item.Name.." active! ("..math.ceil((expires-now)/60).." min)"
+			prof.Boosts[item.Boost]=expires
+		else
+			return pending
+		end
+		local spent=receipt.CurrencySpent or 0
+		prof.StoreReceipts[id]=true
+		prof.RobuxSpent=(prof.RobuxSpent or 0)+spent
+		prof.ProductRobux=(prof.ProductRobux or 0)+spent
+		if message then notify(player,message) end
+		if entry.Kind~="Starter" then processPending(plot) end
+	end
+	if not savePlayer(player) then return pending end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
 function Social.ProcessProduct(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not player then
@@ -9700,6 +9751,7 @@ function Social.ProcessProduct(receipt)
 		if packEntry and packEntry.Kind=="Mythic" then
 			return Social.PackReceipt(player,receipt,packEntry.Item,storeConfig.Mythic)
 		end
+		if packEntry then return Social.StoreReceipt(player,receipt,packEntry,storeConfig) end
 	end
 
 	-- Count Robux spent for the Top Donators board
@@ -9711,41 +9763,6 @@ function Social.ProcessProduct(receipt)
 			prof.ProductRobux = (prof.ProductRobux or 0) + (receipt.CurrencySpent or 0)
 		end
 	end
-
-	-- Robux Store (ReplicatedStorage.RobuxStore): Starter Pack, Mythic packs, Cash, potions
-	do
-		local Store = require(ReplicatedStorage.RobuxStore)
-		local entry = Store.ByProduct[receipt.ProductId]
-		if entry then
-			local prof = profile[player]
-			local plot = plotOf[player]
-			if not prof or not plot then
-				return Enum.ProductPurchaseDecision.NotProcessedYet
-			end
-			local item = entry.Item
-			if entry.Kind == "Starter" then
-				local ok,already=Social.GrantStarter(player,prof,item)
-				if not ok or not savePlayer(player) then return Enum.ProductPurchaseDecision.NotProcessedYet end
-				if not already then notify(player,"Starter Pack unlocked! Cash, Gems, permanent Fusion Coil and a fast Epic crate") end
-				return Enum.ProductPurchaseDecision.PurchaseGranted
-			elseif entry.Kind == "Cash" then
-				local income = math.max(plotIncome(plot), prof.PriceIncome or 0)
-				local amount = math.max(item.Min, math.floor(income * item.IncomeMinutes * 60))
-				getStat(player, "Cash").Value += amount
-				notify(player, item.Name .. ": +$" .. formatNumber(amount))
-			elseif entry.Kind == "Potion" then
-				prof.Boosts = prof.Boosts or {}
-				local now = os.time()
-				local ends = math.max(prof.Boosts[item.Boost] or 0, now) + item.Minutes * 60
-				prof.Boosts[item.Boost] = math.min(ends, now + Store.PotionMaxMinutes * 60)
-				notify(player, item.Name .. " active! (" .. math.ceil((prof.Boosts[item.Boost] - now) / 60) .. " min)")
-			end
-			processPending(plot)
-			return Enum.ProductPurchaseDecision.PurchaseGranted
-		end
-	end
-
-
 
 	-- Summons bought with Robux (Crate Rain, Snowstorm, Blood Moon)
 	local boughtSummon = CashShop.summonProducts[receipt.ProductId]
