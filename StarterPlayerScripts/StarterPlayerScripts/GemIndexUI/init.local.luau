@@ -121,10 +121,15 @@ sizeLimit.Parent = panel
 local pages, tabButtons = {}, {}
 local TAB_OFF = Color3.fromRGB(45, 42, 55)
 
-local tabBar = Instance.new("Frame")
+local tabBar = Instance.new("ScrollingFrame")
+tabBar.Name="MenuTabs"
+tabBar.CanvasSize=UDim2.new()
+tabBar.ScrollingDirection=Enum.ScrollingDirection.X
+tabBar.ScrollBarThickness=2
+tabBar.BorderSizePixel=0
 tabBar.BackgroundTransparency = 1
 tabBar.Position = UDim2.fromOffset(12, 10)
-tabBar.Size = UDim2.new(1, -70, 0, 40)
+tabBar.Size = UDim2.new(1, -70, 0, 44)
 tabBar.Parent = panel
 local tabLayout = Instance.new("UIListLayout")
 tabLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -1311,7 +1316,15 @@ do
 		local buy = buyButton(card, "", GREEN)
 		buy.AnchorPoint = Vector2.new(1, 0.5)
 		buy.Position = UDim2.new(1, -16, 0.5, 0)
-		buy.Size = UDim2.new(0.26, -16, 0, 56)
+		local function fitStarter()
+			local narrow=storePage.AbsoluteSize.X<530
+			card.Size=UDim2.new(1,-8,0,narrow and 242 or 186)
+			inner.Size=UDim2.new(narrow and 1 or .74,narrow and -32 or -24,1,-20)
+			buy.Position=narrow and UDim2.new(1,-16,1,-33) or UDim2.new(1,-16,.5,0)
+			buy.Size=narrow and UDim2.new(1,-32,0,44) or UDim2.new(.26,-16,0,56)
+		end
+		storePage:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStarter)
+		fitStarter()
 		local function disable(text)
 			buy.Text = text
 			buy.Active = false
@@ -3008,7 +3021,8 @@ do
 		task.spawn(function() while task.wait(1) do if settings.Visible and panel.Visible and not busy and not drag then update() end end end)
 	end
 	local function column(x, title)
-		local head = Instance.new("TextLabel")
+		local head = Instance.new("TextButton")
+		head.AutoButtonColor=false
 		head.Position = UDim2.new(x, 20, 0, 62)
 		head.Size = UDim2.new(0.5, -40, 0, 36)
 		head.BackgroundTransparency = 1
@@ -3033,10 +3047,28 @@ do
 		layout.Padding = UDim.new(0, 6)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.Parent = list
-		return list
+		return list,head
 	end
-	local statsList = column(0, "YOUR STATS")
-	local rewardList = column(0.5, "PLAYTIME REWARDS")
+	local statsList,statsHead = column(0, "PERSONAL RECORDS")
+	local rewardList,rewardHead = column(0.5, "PLAYTIME REWARDS")
+	local rewardsSelected=false
+	local function fitColumns()
+		local narrow=statsPage.AbsoluteSize.X<600
+		for i,list in ipairs({statsList,rewardList}) do
+			local selected=(i==2)==rewardsSelected
+			list.Visible=not narrow or selected
+			list.Position=UDim2.new(narrow and 0 or (i-1)*.5,narrow and 12 or 20,0,104)
+			list.Size=UDim2.new(narrow and 1 or .5,narrow and -24 or -40,1,-116)
+			local head=i==1 and statsHead or rewardHead
+			head.TextColor3=(not narrow or selected) and GOLD or Color3.fromHex("B2ADC6")
+			head.Position=UDim2.new((i-1)*.5,narrow and 10 or 20,0,62)
+			head.Size=UDim2.new(.5,narrow and -20 or -40,0,36)
+		end
+	end
+	statsHead.Activated:Connect(function() rewardsSelected=false fitColumns() end)
+	rewardHead.Activated:Connect(function() rewardsSelected=true fitColumns() end)
+	statsPage:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitColumns)
+	fitColumns()
 
 	local function row(parent, order, leftText, rightText, rightColor, faded)
 		local r = Instance.new("Frame")
@@ -3075,6 +3107,23 @@ do
 		return r,left,right
 	end
 
+	local function renderRecords(records)
+		local colors={"F8BF58","60E4BF","FF9097","C3A4FF"}
+		for i,entry in ipairs(records) do
+			local accent=Color3.fromHex(colors[i] or "FFFFFF")
+			local card=M.box(statsList,"Record"..i,0,0,1,1)
+			card.LayoutOrder=i
+			card.Size=UDim2.new(1,-8,0,68)
+			M.card(card,accent)
+			local bar=M.box(card,"Accent",0,0,0,0,accent)
+			bar.Position=UDim2.fromOffset(7,10)
+			bar.Size=UDim2.new(0,3,1,-20)
+			M.text(card,string.upper(entry[1]),.065,.08,.51,.34,13,accent)
+			M.text(card,entry[3],.575,.08,.395,.34,16,accent,Enum.TextXAlignment.Right)
+			M.text(card,entry[2],.065,.45,.90,.44,18,Color3.fromHex("F8F5FF"))
+		end
+	end
+
 	local function timeLeft(s)
 		s = math.floor(s)
 		local d, h, m = math.floor(s / 86400), math.floor(s % 86400 / 3600), math.ceil(s % 3600 / 60)
@@ -3094,8 +3143,15 @@ do
 				if c:IsA("Frame") then c:Destroy() end
 			end
 		end
+		local records=result.records or {}
+		renderRecords(records)
+		local header=M.box(statsList,"Career",0,0,1,1)
+		header.LayoutOrder=#records+1
+		header.Size=UDim2.new(1,-8,0,32)
+		header.BackgroundTransparency=1
+		M.text(header,"CAREER STATS",.025,0,.95,1,14,GOLD)
 		for i, s in ipairs(result.stats) do
-			row(statsList, i, s[1], s[2], GOLD)
+			row(statsList, i+#records+1, s[1], s[2], GOLD)
 		end
 		for i, r in ipairs(result.rewards) do
 			local ready=not r.Done and r.Left<=0
@@ -3287,10 +3343,40 @@ do
 		addScale(child)
 	end
 	gui.ChildAdded:Connect(addScale)
+	-- A scale-only panel would shrink twice on phones. Size it in logical pixels.
+	local function fitMenu()
+		local view=gui.AbsoluteSize
+		if view.X<1 or view.Y<1 then return end
+		local compact=view.X<1000 or view.Y<620
+		local reading=pages.Store.Visible or pages.Stats.Visible
+		local scale=panel:FindFirstChildOfClass("UIScale")
+		if not scale then return end
+		if compact then
+			local factor=reading and math.clamp(view.X/420,.76,1) or currentScale()
+			scale.Scale=factor
+			local w=math.min(1250,(view.X-22)/factor)
+			local h=math.min(680,(view.Y-16)/factor)
+			panel.Size=UDim2.fromOffset(w,h)
+			local width=math.max(100,math.floor((w-70)/9)-8)
+			for _,tab in pairs(tabButtons) do tab.Size=UDim2.fromOffset(width,40) end
+			tabBar.CanvasSize=UDim2.fromOffset(9*(width+8)-8,0)
+		else
+			scale.Scale=currentScale()
+			panel.Size=UDim2.fromScale(.92,.82)
+			tabBar.CanvasSize=UDim2.new()
+			tabBar.CanvasPosition=Vector2.zero
+			for _,tab in pairs(tabButtons) do tab.Size=UDim2.new(1/9,-8,0,40) end
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitMenu)
+	pages.Store:GetPropertyChangedSignal("Visible"):Connect(fitMenu)
+	pages.Stats:GetPropertyChangedSignal("Visible"):Connect(fitMenu)
+	fitMenu()
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		local value = currentScale()
 		for _, scale in ipairs(scales) do
 			if scale.Parent then scale.Scale = value end
 		end
+		fitMenu()
 	end)
 end

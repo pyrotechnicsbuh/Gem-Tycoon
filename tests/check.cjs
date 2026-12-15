@@ -63,4 +63,16 @@ test('direct module imports resolve in the synced tree',()=>{
     }
   }
 })
+test('prestige requirements and exact base-roll percentiles',()=>{
+  const rows=require('../simulations/prestige.cjs').requirements()
+  assert.deepEqual(prestige.map((_,i)=>rows.filter(r=>r.level===i+1).length),[1,2,2,2,2,2,2,2,2,2])
+  assert.equal(rows[0].p,.15)
+  const mask=rows.find(r=>r.gem==='PharaohsMask')
+  assert.deepEqual([mask.level,mask.crate,mask.median,mask.p90],[9,'Ancient',46,153])
+  for(const {p,median,p90} of rows){
+    for(const [n,target] of [[median,.5],[p90,.9]]){
+      assert(1-(1-p)**n>=target && 1-(1-p)**(n-1)<target)
+    }
+  }
+})
 console.log(passed,'local checks passed. Studio execution and product ownership untested.')

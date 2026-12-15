@@ -20,6 +20,7 @@ local player = Players.LocalPlayer
 local event = ReplicatedStorage:WaitForChild("GemAnnounce")
 
 local STYLES = {
+	Discovery = { Title = "GLOBAL DISCOVERY", Color = Color3.fromHex("FFD875"), ChatOnly = true },
 	Collector={ Title="THE COLLECTOR", Color=Color3.fromHex("F4C86A"), Event=true, ChatOnly=true },
 	Suspicious = { Title="SUSPICIOUS CRATE", Color=Color3.fromRGB(211,147,255), Event=true, ChatOnly=true },
 	-- Unbox announcements are chat only (no banner on screen)

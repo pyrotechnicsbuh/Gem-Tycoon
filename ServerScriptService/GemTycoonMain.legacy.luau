@@ -116,7 +116,7 @@ local OFFLINE_MAX_HOURS = 8        -- counts at most 8 hours away (10 hours with
 local COLLECTION_REWARD_MULT = 3 -- crates have 8 items each now, so finishing a set pays a bit more
 
 -- Admins can use chat commands (/cash, /gems, /crate, /gem, /bloodmoon, /resetspin, /setprestige)
-local ADMINS = { [803924825] = true, [256444] = true } -- add more UserIds here; the game's creator is always an admin
+local ADMINS = { [803924825] = true, [256444] = true } -- User IDs only. A group ID is not a player ID.
 
 -- Stealing
 local STEAL_HOLD = 2              -- seconds to hold E to steal
@@ -2473,6 +2473,72 @@ function Social.RunIncome(gem,player)
 	local level=player and prestigeOf(player) or 0
 	return gemIncome(gem,level)*(gem.Id=="Prestigium" and 1 or prestigeMult(level))
 end
+-- Personal records use immutable snapshots, not references to tradeable inventory.
+do
+	local odds={}
+	for tier,pool in ipairs(REGULAR_BY_CRATE) do
+		local remaining,total=1,0
+		for _,id in ipairs(SECRETS_BY_CRATE[tier]) do
+			local chance=GEMS[id].Chance
+			odds[id]=remaining*chance
+			remaining*=1-chance
+		end
+		for _,id in ipairs(pool) do total+=GEMS[id].Weight end
+		for _,id in ipairs(pool) do odds[id]=remaining*GEMS[id].Weight/total end
+	end
+
+	function Social.RecordGem(prof,gem,source)
+		if not prof or not gem or not GEMS[gem.Id] then return end
+		local records=prof.PersonalRecords or {}
+		local income=gemIncome(gem,prof.Prestige or 0)
+		local function snapshot(value)
+			return {Value=value,Name=gemName(gem)}
+		end
+		if income>0 and (not records.Earner or income>records.Earner.Value) then
+			records.Earner=snapshot(income)
+		end
+		if source=="steal" and (not records.Steal or income>records.Steal.Value) then
+			records.Steal=snapshot(income)
+		end
+		local chance=odds[gem.Id]
+		if source=="pull" and chance and (not records.Pull or chance<records.Pull.Value) then
+			records.Pull=snapshot(chance)
+		end
+		if gem.Mutation then
+			local unique=SNOW.UniqueMutations(gem.Mutation)
+			local count=unique and #unique:split(" ") or 0
+			if count>0 and count>=(prof.BestMutations or 0) and (not records.Stack or count>records.Stack.Value) then
+				records.Stack=snapshot(count)
+			end
+		end
+		prof.PersonalRecords=records
+	end
+
+	function Social.IsDiscovery(id)
+		local def=GEMS[id]
+		return def~=nil and odds[id]~=nil and (def.Secret=="Mega" or def.Secret=="Ultra" or odds[id]<=0.00001)
+	end
+
+	function Social.RecordRows(prof)
+		local r=prof.PersonalRecords or {}
+		local function rate(entry)
+			if not entry then return "—" end
+			local n=entry.Value
+			local text=string.format("%.2f",n):gsub("%.?0+$","")
+			local whole,tail=text:match("^(%d+)(.*)$")
+			return "$"..whole:reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")..tail.."/s"
+		end
+		local best=math.max(prof.BestMutations or 0,r.Stack and r.Stack.Value or 0)
+		local chance=r.Pull and string.format("%.8f",r.Pull.Value*100):gsub("%.?0+$","")
+		return {
+			{"Rarest pull",r.Pull and r.Pull.Name or "Open a crate to set a record",chance and chance.."% base odds" or "—"},
+			{"Top earning gem",r.Earner and r.Earner.Name or "Collect your first gem",rate(r.Earner)},
+			{"Biggest gem steal",r.Steal and r.Steal.Name or "Bring a stolen gem home",rate(r.Steal)},
+			{"Best mutation stack",r.Stack and r.Stack.Value==best and r.Stack.Name or (best>0 and "Earlier record" or "Find a mutated gem"),best==1 and "1 mutation" or best.." mutations"},
+		}
+	end
+end
+
 local function plotIncome(plot)
 	local total = 0
 	for i = 1, plot.Stands do
@@ -2778,6 +2844,7 @@ local function showStandGem(plot, i)
 
 	local gem = plot.StandGems[i]
 	if gem and not SNOW.Unrevealed[gem] and plot.Owner and i <= plot.Stands then
+		Social.RecordGem(profile[plot.Owner],gem)
 		local visual = makeGemPart(gem, plot.StandParts[i].CFrame * CFrame.new(0, 3.5, 0), plot.Model,prestigeOf(plot.Owner))
 		plot.StandVisuals[i] = visual
 	end
@@ -3311,6 +3378,7 @@ local function markMutations(player, gem)
 	if not prof or not gem or not gem.Mutation then return end
 	gem.Mutation=SNOW.UniqueMutations(gem.Mutation)
 	if not gem.Mutation then return end
+	Social.RecordGem(prof,gem)
 	prof.MutationsFound = prof.MutationsFound or {}
 	local list = gem.Mutation:split(" ")
 	prof.BestMutations = math.max(prof.BestMutations or 0, #list)
@@ -3770,6 +3838,7 @@ local function onBench(plot, i, player)
 			table.insert(prof.ReelBackpack,gem)
 		end
 		plot.Benches[i] = nil
+		Social.RecordGem(prof,gem,"pull")
 		markFound(player, gem.Id)
 		markMutations(player, gem)
 		questProgress(player, "Unbox")
@@ -3786,7 +3855,9 @@ local function onBench(plot, i, player)
 		-- Announced in chat only (see GemAnnouncer): secrets, and stacked mutations (2+) on
 		-- Legendary, Mythic or Celestial gems
 		local bigStack = stacked and (def.Rarity == 5 or def.Rarity == 6 or def.Rarity == 9)
-		if def.Secret or bigStack or def.Tier == "Exotic" then
+		if Social.IsDiscovery(gem.Id) and Social.BroadcastDiscovery then
+			Social.BroadcastDiscovery(player.Name,gem)
+		elseif def.Secret or bigStack or def.Tier == "Exotic" then
 			announceEvent:FireAllClients(player.Name, gemName(gem), def.Secret or (def.Tier == "Exotic" and "Exotic") or "Mutation")
 		end
 		if slot then
@@ -5406,6 +5477,7 @@ task.spawn(function()
 						endCarry(player)
 						local prof = profile[player]
 						prof.Backpack = prof.Backpack or {}
+						Social.RecordGem(prof,carry.Gem,"steal")
 						table.insert(prof.Backpack, carry.Gem)
 						prof.Steals = (prof.Steals or 0) + 1
 						questProgress(player, "Steal")
@@ -5415,6 +5487,7 @@ task.spawn(function()
 					elseif slot then
 						endCarry(player)
 						myPlot.StandGems[slot] = carry.Gem
+						Social.RecordGem(profile[player],carry.Gem,"steal")
 						local prof = profile[player]
 						if prof then
 							prof.Steals = (prof.Steals or 0) + 1
@@ -6487,6 +6560,7 @@ processPending = function(plot)
 			local gem = table.remove(prof.PendingGems, 1)
 			if GEMS[gem.Id] then
 				prof.Backpack = prof.Backpack or {}
+				Social.RecordGem(prof,gem)
 				table.insert(prof.Backpack, { Id = gem.Id, RunOnly=gem.RunOnly, Mutation = gem.Mutation })
 				shopEvent:FireClient(plot.Owner, "Notify", gemName(gem) .. " went to your Backpack (stands are full)")
 			end
@@ -6566,8 +6640,52 @@ local function checkPerks(player)
 	checkVipGem(player)
 end
 
+-- Separate diagnostic history. This must never decide whether a purchase is granted.
+do
+	local studio=game:GetService("RunService"):IsStudio()
+	local db=DataStoreService:GetDataStore(studio and "GemPurchaseHistory_Test_v1" or "GemPurchaseHistory_v1")
+	function Social.MergePurchase(rows,entry)
+		rows=rows or {}
+		for i,old in ipairs(rows) do
+			if old.key==entry.key then
+				if old.status=="Granted" or old.time>entry.time then return rows end
+				table.remove(rows,i)
+				break
+			end
+		end
+		table.insert(rows,1,entry)
+		while #rows>100 do table.remove(rows) end
+		return rows
+	end
+	function Social.LogPurchase(uid,entry)
+		entry.time=os.time()
+		task.spawn(function()
+			for attempt=1,3 do
+				local ok=pcall(function()
+					db:UpdateAsync("u_"..uid,function(rows)
+						return Social.MergePurchase(rows,entry),{uid}
+					end)
+				end)
+				if ok then return end
+				task.wait(attempt)
+			end
+			warn("Purchase history write failed",uid,entry.key)
+		end)
+	end
+	function Social.ReadPurchases(uid)
+		local ok,rows=pcall(function()
+			local options=Instance.new("DataStoreGetOptions")
+			options.UseCache=false
+			return db:GetAsync("u_"..uid,options)
+		end)
+		if not ok then return {ok=false,msg="History unavailable. Please try again."} end
+		return {ok=true,rows=rows or {}}
+	end
+end
+
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 	if not purchased or passId == 0 then return end
+	Social.LogPurchase(player.UserId,{key="Pass-"..passId,product=passId,status="Pass bought"})
 	-- Count Robux spent for the Top Donators board
 	task.spawn(function()
 		local ok, info = pcall(function()
@@ -7612,7 +7730,6 @@ do
 			{ "Crates unboxed", formatNumber(prof.Unboxed or 0) },
 			{ "Gems found", found .. " / " .. totalFound },
 			{ "Secrets found", secrets .. " / " .. totalSecrets },
-			{ "Best mutation stack", (prof.BestMutations or 0) .. " mutations" },
 			{ "Successful steals", formatNumber(prof.Steals or 0) },
 			{ "Obby finishes", formatNumber(prof.ObbyTotal or 0) },
 			{ "Base likes", formatNumber(prof.Likes or 0) },
@@ -7624,7 +7741,7 @@ do
 			table.insert(rewards, { Id=r.Id, Text = r.Text, Reward = rewardText(r, player), Done = (prof.PlaytimeRewards or {})[r.Id] == true,
 				Left = math.max(0, r.Time - (prof.Playtime or 0)) })
 		end
-		return { ok = true, stats = stats, rewards = rewards, playtime = prof.Playtime or 0 }
+		return { ok = true, records = Social.RecordRows(prof), stats = stats, rewards = rewards, playtime = prof.Playtime or 0 }
 	end
 end
 
@@ -9229,6 +9346,7 @@ local function loadPlayer(player)
 				profile[player][key] = value
 			end
 		end
+		for _,gem in ipairs(profile[player].Backpack or {}) do Social.RecordGem(profile[player],gem) end
 		-- Gear is cheap now, so coils / cloak / Midas Hand are bought again each visit.
 		-- PermanentGear (e.g. the Starter Pack's Fusion Coil) is kept. Traps and Totems stay.
 		do
@@ -9479,7 +9597,7 @@ function Social.GemPackReceipt(player,receipt,pack)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
-MarketplaceService.ProcessReceipt = function(receipt)
+function Social.ProcessProduct(receipt)
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	if not player then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
@@ -9758,6 +9876,20 @@ MarketplaceService.ProcessReceipt = function(receipt)
 end
 
 ------------------------------------------------------------------
+MarketplaceService.ProcessReceipt = function(receipt)
+	local ok,decision=pcall(Social.ProcessProduct,receipt)
+	if receipt.PurchaseId and receipt.ProductId~=SNOW.AdProduct then
+		local status=not ok and "Error" or decision==Enum.ProductPurchaseDecision.PurchaseGranted and "Granted" or "Pending"
+		Social.LogPurchase(receipt.PlayerId,{key=tostring(receipt.PurchaseId),product=receipt.ProductId,
+			robux=receipt.CurrencySpent,status=status})
+	end
+	if not ok then
+		warn("Receipt handler failed",receipt.ProductId,decision)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	return decision
+end
+
 -- BANS (admin /ban): banned players are kicked as soon as they join
 do
 	local banStore = DataStoreService:GetDataStore("GemTycoon_Bans")
@@ -9793,10 +9925,10 @@ task.spawn(function()
 	end
 end)
 
--- ADMIN CHAT COMMANDS (only ADMINS and the game's creator)
+-- ADMIN CHAT COMMANDS (allowlisted users only)
 ------------------------------------------------------------------
 local function isAdmin(player)
-	return ADMINS[player.UserId] == true or player.UserId == game.CreatorId
+	return ADMINS[player.UserId] == true
 end
 
 local function findGemId(text)
@@ -9980,7 +10112,16 @@ do
 		if typeof(packet) ~= "table" or type(packet.id) ~= "string" or seen[packet.id] then return end
 		seen[packet.id] = true
 		task.delay(180, function() seen[packet.id] = nil end)
-		if type(packet.wake)=="number" then
+		if packet.discovery then
+			local d=packet.discovery
+			if type(d)=="table" and type(d.user)=="string" and d.user:match("^[%w_]+$")
+				and type(d.id)=="string" and Social.IsDiscovery(d.id)
+				and (d.mutation==nil or (type(d.mutation)=="string" and d.mutation:match("^[%a ]+$"))) then
+				local tier=GEMS[d.id].Secret
+				local tag=tier=="Mega" and "MEGA SECRET" or tier=="Ultra" and "ULTRA SECRET" or "SECRET"
+				announceEvent:FireAllClients("@"..d.user,gemName({Id=d.id,Mutation=d.mutation}).."  •  "..tag,"Discovery")
+			end
+		elseif type(packet.wake)=="number" then
 			local p=Players:GetPlayerByUserId(packet.wake)
 			if p then task.spawn(Social.Mail.read,p) end
 		elseif packet.timed then
@@ -10038,6 +10179,14 @@ do
 		if global then return pcall(function() messaging:PublishAsync(topic,packet) end) end
 		return true
 	end
+	function Social.BroadcastDiscovery(username,gem)
+		-- Snapshot before the player can change the gem. Never block an unbox on messaging.
+		local packet={discovery={user=username,id=gem.Id,mutation=gem.Mutation}}
+		task.defer(function()
+			local ok,err=Social.Distribute(packet,true)
+			if not ok then warn("Discovery stayed local",err) end
+		end)
+	end
 	function Social.WakeGift(id)
 		pcall(function() messaging:PublishAsync(topic,{id=http:GenerateGUID(false),origin=origin,wake=id}) end)
 	end
@@ -10077,6 +10226,15 @@ do
 	Players.PlayerRemoving:Connect(function(p) selections[p]=nil end)
 	service.OnServerInvoke=function(admin,action,input,token,requestId)
 		if not isAdmin(admin) then return reply(false,"Admin only") end
+		if action=="History" then
+			if onCooldown("history"..admin.UserId,2) then return reply(false,"Please wait two seconds.") end
+			local selection=selections[admin]
+			if selection and selection.token==token and selection.id==input then
+				return Social.ReadPurchases(input)
+			end
+			if type(input)=="number" and Players:GetPlayerByUserId(input) then return Social.ReadPurchases(input) end
+			return reply(false,"Select a player or search again.")
+		end
 		if action=="GemPreview" then
 			local g=Social.ParseGift(input)
 			if not g or g.kind~="gem" then return reply(false,"Unknown gem or mutation. Nothing sent.") end

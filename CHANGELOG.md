@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15
+
+- Added personal records to Stats for rarest bench pull, highest gem income, biggest successful gem steal and most mutations. Existing holdings can seed income and stack records. Earlier pulls and steals cannot be reconstructed.
+- Added cross-server chat discoveries for Mega and Ultra Secrets and gems with base per-crate odds of 1 in 100,000 or rarer. Luck and mutations do not affect the threshold. Other qualifying announcements stay local.
+- Improved small-screen menu sizing, horizontal tab scrolling, Stats and rewards navigation and starter pack layout.
+- Added admin purchase lookup and restricted server admin access to the two explicit user IDs, including after a group transfer.
+- Added a prestige requirement odds report. No balance or catalog changes.
+
 ## 2026-12-14
 
 - Preserved the original seven-file server checkpoint at c40a065.

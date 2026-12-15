@@ -29,3 +29,11 @@ The Gems tab follows Money. Store.Gems in ReplicatedStorage/RobuxStore defines t
 Social.GemPackReceipt handles fixed payouts before the generic spend counter. Double Gems applies to gameplay only. GemPackReceipts records purchase IDs in the player profile and survives admin resets. Stale saves missing recorded IDs are rejected. Test with tests/GemPacks.spec.luau in Edit mode. The test mocks purchases and never accesses player data. Verify actual delivery, balance persistence and the icon thumbnails in a published test environment before promoting the packs.
 
 All five products were enabled and checked against MarketplaceService on December 14, 2026. The catalog holds the real product IDs. IconId 0 uses a native crystal pile in the game. Custom product thumbnails are managed separately in Roblox.
+
+## Purchase diagnostics
+
+In Player tools, select a player or search by username, then choose View purchases. Only the two server-allowlisted user IDs may read the history. Group membership grants no in-game admin rights.
+
+GemPurchaseHistory_v1 uses u_<UserId> for up to 100 recent records per buyer. Studio uses GemPurchaseHistory_Test_v1. New developer receipts record PurchaseId, product, CurrencySpent when available, UTC processing time and the handler outcome. Granted means the callback returned PurchaseGranted. Verify saved inventory separately. Pending and Error can be retried under the same ID. Successful pass prompts use the pass ID without a price. Rewarded ads are excluded.
+
+Writes are asynchronous and best effort. A missing row does not rule out payment. Use the Roblox sales export for actual sales and timestamps. No historical backfill. Test duplicate receipts, successful retry, DataStore failures and unauthorized reads in an isolated experience before release.

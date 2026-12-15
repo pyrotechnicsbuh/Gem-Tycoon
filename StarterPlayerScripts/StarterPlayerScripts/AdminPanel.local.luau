@@ -383,6 +383,60 @@ button(misc, "Set", GREEN, function() run("/setprestige " .. (tonumber(prestigeB
 button(misc, "Reset spin", nil, function() run("/resetspin") end)
 button(misc, "Reset obby", nil, function() run("/resetobby") end)
 
+-- The server independently checks the admin allowlist and selection.
+do
+	local tools=section(2,"Purchase history   •   Admins",1,"Player tools")
+	tools:FindFirstChildOfClass("UIGridLayout").CellSize=UDim2.fromOffset(192,32)
+	local history=make("Frame",frame,"History",0,0,912,656,PANEL)
+	history.Visible=false
+	history.Active=true
+	history.ZIndex=20
+	local title=label(history,22,10,810,40,"",GOLD,20)
+	title.ZIndex=21
+	local close=btn(history,"Back",815,13,74,34,Violet,"Back",function() history.Visible=false end)
+	close.ZIndex=21
+	local note=label(history,22,52,862,25,"Last 100 • UTC processing time • Granted means acknowledged by the game. Check sales for charges.",MUTED,14)
+	note.ZIndex=21
+	local list=make("ScrollingFrame",history,"Receipts",22,90,868,545)
+	list.ZIndex=21
+	list.ScrollBarThickness=6
+	list.AutomaticCanvasSize=Enum.AutomaticSize.Y
+	list.CanvasSize=UDim2.new()
+	local layout=Instance.new("UIListLayout",list)
+	layout.SortOrder=Enum.SortOrder.LayoutOrder
+	layout.Padding=UDim.new(0,6)
+	local store=require(ReplicatedStorage:WaitForChild("RobuxStore"))
+	button(tools,"View purchases",Violet,function()
+		if busy or (recipient and recipient.group) then return end
+		local uid=recipient and recipient.id or target and target.UserId
+		if not uid then report("Select a player first.",false) return end
+		local name=recipient and recipient.name or target.Name
+		busy=true
+		local result=invoke("History",uid,recipient and recipient.token)
+		busy=false
+		if not result.ok then report(result.msg,false) return end
+		for _,c in ipairs(list:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+		title.Text="PURCHASES   /   @"..name.."   •   "..uid
+		if #result.rows==0 then title.Text..="   •   No recorded purchases" end
+		for i,entry in ipairs(result.rows) do
+			local card=make("Frame",list,"Record",0,0,850,70,CARD)
+			card.LayoutOrder=i
+			card.ZIndex=22
+			local product=store.ByProduct[entry.product]
+			local item=product and (product.Item.Name or product.Item.Key) or (entry.status=="Pass bought" and "Pass" or "Product")
+			local cost=entry.robux and ("R$ "..entry.robux) or "Price unavailable"
+			label(card,14,4,186,30,os.date("!%Y-%m-%d %H:%M:%S",entry.time),WHITE,15).ZIndex=23
+			label(card,206,4,349,30,item.."  #"..entry.product,WHITE,14).ZIndex=23
+			label(card,560,4,140,30,cost,GOLD,14).ZIndex=23
+			local color=entry.status=="Granted" or entry.status=="Pass bought"
+			label(card,706,4,136,30,entry.status,color and Color3.fromRGB(126,242,179) or GOLD,15).ZIndex=23
+			label(card,14,34,815,28,entry.key,MUTED,14).ZIndex=23
+		end
+		list.CanvasPosition=Vector2.zero
+		history.Visible=true
+	end)
+end
+
 -- Moderation (acts on the player picked at the top)
 local mod = section(2,"Moderation   •   Search for global actions",3,"Player tools")
 button(mod, "TP to", Color3.fromRGB(60, 120, 220), function() run("/tp") end)
