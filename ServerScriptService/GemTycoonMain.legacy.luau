@@ -7426,8 +7426,15 @@ end
 do
 	local progress=0
 	local boosts={{"ServerLuck","Luck"},{"ServerMutation","Mutation Chance"},{"ServerSpeed","Unboxing Speed"}}
+	-- Keep the live counter intact while an admin tests the normal reward path.
+	local tester,savedProgress
+	local function stopTest()
+		if not tester then return end
+		progress=savedProgress
+		tester,savedProgress=nil,nil
+	end
 	local function goalFor(count)
-		if count<3 then return 0 end
+		if count<3 and (not tester or tester=="global") then return 0 end
 		if count<=4 then return 50 end
 		return count==5 and 75 or 100
 	end
@@ -7437,8 +7444,43 @@ do
 	end
 	Players.PlayerAdded:Connect(publish)
 	-- GetPlayers reflects the smaller roster once the player has been removed.
-	Players.ChildRemoved:Connect(publish)
+	Players.ChildRemoved:Connect(function(child)
+		if tester and (child==tester or (tester=="global" and #Players:GetPlayers()<3)) then stopTest() end
+		publish()
+	end)
 	publish()
+
+	function Social.ValidMilestone(value)
+		return type(value)=="string" and (value=="on" or value=="off" or value=="last"
+			or value:match("^%d%d?$")~=nil)
+	end
+	function Social.MilestoneCommand(admin,value)
+		local global=admin=="global"
+		local count=#Players:GetPlayers()
+		if not Social.ValidMilestone(value) then return "Usage: /milestone on, 49 or off",false end
+		if global and count<3 then return "Requires 3 players.",false end
+		if global and tester and tester~="global" then return "Local test active.",false end
+		if value=="off" then
+			stopTest()
+			publish()
+			return "Milestone test off. Normal progress restored.",true
+		end
+		if not tester then
+			if not global and value~="on" and value~="last" then return "Run /milestone on first.",false end
+			tester,savedProgress=admin,progress
+			if not global then progress=0 end
+		end
+		local goal=goalFor(count)
+		if value=="last" then
+			progress=goal-1
+		elseif value~="on" then
+			local n=tonumber(value)
+			if not global and n>=goal then return "Set progress from 0 to "..(goal-1)..".",false end
+			progress=math.min(n,goal-1)
+		end
+		publish()
+		return ("Milestone test: %d/%d. Rewards are real."):format(progress,goal),true
+	end
 
 	local function reward()
 		local boost=boosts[math.random(#boosts)]
@@ -7454,6 +7496,7 @@ do
 		progress+=1
 		if progress>=goal then
 			progress-=goal -- keep excess openings if the population fell mid-round
+			if tester=="global" then stopTest() end
 			task.defer(reward)
 		end
 		publish()
@@ -10190,7 +10233,7 @@ do
 	})
 end
 
-local ADMIN_HELP = "/starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
+local ADMIN_HELP = "/milestone on|N|off, /starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
 
 do
 	local messaging = game:GetService("MessagingService")
@@ -10212,7 +10255,9 @@ do
 		if typeof(packet) ~= "table" or type(packet.id) ~= "string" or seen[packet.id] then return end
 		seen[packet.id] = true
 		task.delay(180, function() seen[packet.id] = nil end)
-		if packet.discovery then
+		if packet.milestone then
+			Social.MilestoneCommand("global",packet.milestone)
+		elseif packet.discovery then
 			local d=packet.discovery
 			if type(d)=="table" and type(d.user)=="string" and d.user:match("^[%w_]+$")
 				and type(d.id)=="string" and Social.IsDiscovery(d.id)
@@ -10317,6 +10362,18 @@ do
 	Players.PlayerRemoving:Connect(function(p) selections[p]=nil end)
 	service.OnServerInvoke=function(admin,action,input,token,requestId)
 		if not isAdmin(admin) then return reply(false,"Admin only") end
+		if action=="Milestone" then
+			if (token~="server" and token~="global") or not Social.ValidMilestone(input) then
+				return reply(false,"Invalid milestone request.")
+			end
+			if token=="server" then
+				local message,ok=Social.MilestoneCommand(admin,input)
+				return reply(ok,message)
+			end
+			if onCooldown("all"..admin.UserId,1) then return reply(false,"Wait a moment") end
+			local ok=Social.Distribute({milestone=input},true)
+			return reply(ok,ok and "Broadcast sent. Only servers with 3+ players qualify." or "Broadcast failed. Eligible local changes may have applied.")
+		end
 		if action=="History" or action=="GlobalHistory" then
 			if onCooldown("history"..admin.UserId,2) then return reply(false,"Please wait two seconds.") end
 			if action=="GlobalHistory" then return Social.ReadPurchases(nil) end
@@ -10405,6 +10462,12 @@ end
 
 local function runAdminCommand(admin, message)
 	if not isAdmin(admin) then return end
+	if message:lower():match("^/milestone%s") or message:lower()=="/milestone" then
+		local value=message:lower():match("^/milestone%s+([^%s]+)%s*$") or ""
+		local messageText=Social.MilestoneCommand(admin,value)
+		notify(admin,messageText)
+		return
+	end
 	local args = string.split(message, " ")
 	-- "/to <name or userId> /command ..." runs it for another player
 	local player = admin
@@ -10696,7 +10759,7 @@ task.spawn(function()
 	local TextChatService = game:GetService("TextChatService")
 	local folder = TextChatService:WaitForChild("TextChatCommands", 15)
 	if folder then
-		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid" }) do
+		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid" }) do
 			local cmd = Instance.new("TextChatCommand")
 			cmd.Name = "Admin_" .. name
 			cmd.PrimaryAlias = "/" .. name

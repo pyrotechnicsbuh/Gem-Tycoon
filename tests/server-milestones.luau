@@ -8,7 +8,7 @@ local code=[=[
 local Players,workspace,Social,SNOW,announceEvent={},{},{ServerLuckUntil=0},{},{}
 local count,drops,announcements,choice,draw=0,0,0,1,.5
 local task={defer=function(fn) fn() end}
-local math={max=math.max,random=function(n) if n then return choice end return draw end}
+local math={min=math.min,max=math.max,random=function(n) if n then return choice end return draw end}
 local os={time=function() return 100 end}
 function Players:GetPlayers() return table.create(count,true) end
 local function signal() return {Connect=function(self,fn) self.fire=fn end} end
@@ -63,8 +63,45 @@ assert(drops==9)
 open(1)
 assert(workspace.MilestoneOpened==31 and announcements==4 and drops==12)
 assert(workspace.ServerSpeedEndsAt==1300 and Social.ServerSpeedStart==100)
+local admin={}
+local function command(who,value,expected)
+	local _,ok=Social.MilestoneCommand(who,value)
+	assert(ok==expected,value)
+end
+population(1,0)
+command("global","last",false)
+command("global","on",false)
+command(admin,"on",true)
+assert(workspace.MilestoneGoal==50)
+command(admin,"49",true)
+command(admin,"50",false)
+command(admin,"-1",false)
+command("global","off",false)
+assert(workspace.MilestoneOpened==49 and drops==12)
+open(1)
+assert(drops==15 and workspace.MilestoneOpened==0)
+command(admin,"off",true)
+assert(workspace.MilestoneGoal==0 and workspace.MilestoneOpened==31)
+command(admin,"last",true)
+Players.ChildRemoved.fire(admin)
+assert(workspace.MilestoneGoal==0 and workspace.MilestoneOpened==31)
+population(2,0)
+command("global","49",false)
+for n,goal in ipairs({50,50,75,100}) do
+	population(n+2,goal)
+	command("global","last",true)
+	assert(workspace.MilestoneOpened==goal-1)
+	open(1)
+	assert(workspace.MilestoneOpened==31 and drops==15+n*3)
+end
+command("global","on",true)
+command("global","80",true)
+population(2,0)
+assert(workspace.MilestoneOpened==31)
+command("global","last",false)
+assert(drops==27)
 draw=.39 assert(SNOW.BonusDrop(1.5)==1 and SNOW.CollectorDrop()==2)
 draw=.41 assert(SNOW.BonusDrop(1.5)==2)
-return "PASS thresholds, pause, all sources, carryover, 3 drops, boost stacking, weight boundaries"
+return "PASS admin solo, global scope, thresholds, pause, all sources, carryover, 3 drops, boost stacking, weight boundaries"
 ]=]
 return assert(loadstring(code))()

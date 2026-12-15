@@ -547,6 +547,42 @@ button(boosts, "Lucky 30m", Color3.fromRGB(130, 170, 50), function() run("/boost
 button(boosts, "Luck 60m", Color3.fromRGB(60, 150, 70), function() run("/boost luck 60") end)
 button(boosts, "Speed 60m", Color3.fromRGB(60, 120, 200), function() run("/boost speed 60") end)
 
+do
+	local controls=section(1,"Milestone test   •   Global requires 3+ players",2,"Events")
+	controls:FindFirstChildOfClass("UIGridLayout").CellSize=UDim2.fromOffset(128,32)
+	local global=false
+	local mode
+	mode=button(controls,"This server",Violet,function()
+		global=not global
+		mode.Text=global and "Global" or "This server"
+		mode.BackgroundColor3=global and RED or Violet
+	end)
+	local function send(value,description)
+		if busy or shade.Visible then return end
+		local destination=global and "global" or "server"
+		local function submit()
+			busy=true
+			local res=invoke("Milestone",value,destination)
+			busy=false
+			cancel()
+			report(res.msg,res.ok)
+		end
+		if not global then submit() return end
+		prompt.Text="Global milestone test?"
+		summary.Text=description.."\nServers with 3+ players only. "..(value=="off" and "Restore saved progress." or "One round with real rewards. Local tests are skipped.")
+		sendButton.Text="Send globally"
+		confirm=submit
+		shade.Visible=true
+	end
+	button(controls,"Test on",GREEN,function() send("on","Start a test from current progress.") end)
+	button(controls,"Test off",RED,function() send("off","Stop global tests.") end)
+	local count=box(controls,"Crate count")
+	button(controls,"Set count",Violet,function()
+		if not count.Text:match("^%d%d?$") then report("Enter a whole number from 0 to 99.",false) return end
+		send(count.Text,"Set "..count.Text.." openings, capped at one below each goal.")
+	end)
+	button(controls,"One left",GREEN,function() send("last","Set each server one opening away from its reward.") end)
+end
 local timed=section(2,"Timed server boosts   •   Includes new joins",2,"Events")
 local scope="server"
 local toggle
