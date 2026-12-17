@@ -170,8 +170,8 @@ local ULTRA_COLOR = Color3.fromRGB(110, 220, 255) -- Ultra Secret: between Secre
 
 -- Everything a crate can contain. Income = Cash per second while on a stand.
 -- Rarity = which crate it comes from. Weight = odds among that crate's normal items.
--- Secrets use Chance instead: 0.00001 = 0.001% (1 in 100k), 0.000001 = 0.0001% (1 in a million).
--- Secret kinds: "Mini" (0.01%), "Secret" (0.001%), "Ultra" (event), "Mega" (0.0001%).
+-- Secrets use Chance instead (per crate opened, before luck): 0.0001 = 0.01% (1 in 10,000).
+-- Secret kinds: "Mini" 1 in 2,500, "Secret" 1 in 10,000, "Mega" 1 in 25,000, "Ultra" (Snow event) 1 in 50,000.
 -- Look: "Rock" = dull lump, "Gem" = glowing crystal. Hint shows on the Gem Index.
 local GEMS = {
 	-- Every crate has the same loot table shape (Tier = rarity inside the crate):
@@ -186,7 +186,7 @@ local GEMS = {
 	Geode    = { Rarity = 1, Tier = "Rare",      Income = 4,   Weight = 5,   Look = "Rock", Color = Color3.fromRGB(120, 90, 160) },
 	Fossil   = { Rarity = 1, Tier = "Epic",      Income = 7,   Weight = 3.5, Look = "Rock", Color = Color3.fromRGB(210, 195, 160) },
 	FoolsGold = { Rarity = 1, Tier = "Legendary", Income = 15, Weight = 1.5, Look = "Gem",  Color = Color3.fromRGB(215, 190, 90), DisplayName = "Fool's Gold" },
-	SuspiciousRock = { Rarity = 1, Income = 500, Secret = "Secret", Chance = 0.00001, Look = "Rock",
+	SuspiciousRock = { Rarity = 1, Income = 500, Secret = "Secret", Chance = 0.0001, Look = "Rock",
 		Color = Color3.fromRGB(125, 125, 125), DisplayName = "Suspicious Rock", Hint = "Just a rock... right?" },
 
 	-- Uncommon crate: raw ores
@@ -198,7 +198,7 @@ local GEMS = {
 	CobaltOre   = { Rarity = 2, Tier = "Rare",      Income = 16, Weight = 5,   Look = "Rock", Color = Color3.fromRGB(60, 90, 190), DisplayName = "Cobalt Ore" },
 	PlatinumOre = { Rarity = 2, Tier = "Epic",      Income = 25, Weight = 3.5, Look = "Rock", Color = Color3.fromRGB(220, 225, 230), DisplayName = "Platinum Ore" },
 	MithrilOre  = { Rarity = 2, Tier = "Legendary", Income = 50, Weight = 1.5, Look = "Gem",  Color = Color3.fromRGB(170, 220, 240), DisplayName = "Mithril Ore" },
-	AncientCoin = { Rarity = 2, Income = 1200, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	AncientCoin = { Rarity = 2, Income = 1200, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(230, 180, 60), DisplayName = "Ancient Coin", Hint = "Lost by someone long ago." },
 
 	-- Rare crate: first real minerals
@@ -210,7 +210,7 @@ local GEMS = {
 	Aquamarine  = { Rarity = 3, Tier = "Rare",      Income = 45,  Weight = 5,   Look = "Gem", Color = Color3.fromRGB(110, 220, 230) },
 	Tanzanite   = { Rarity = 3, Tier = "Epic",      Income = 70,  Weight = 3.5, Look = "Gem", Color = Color3.fromRGB(80, 60, 200) },
 	Alexandrite = { Rarity = 3, Tier = "Legendary", Income = 140, Weight = 1.5, Look = "Gem", Color = Color3.fromRGB(60, 160, 140) },
-	CrystalSkull = { Rarity = 3, Income = 3000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	CrystalSkull = { Rarity = 3, Income = 3000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(200, 240, 255), DisplayName = "Crystal Skull", Hint = "It stares back." },
 
 	-- Epic crate: proper gems
@@ -222,9 +222,9 @@ local GEMS = {
 	Tourmaline   = { Rarity = 4, Tier = "Rare",      Income = 170, Weight = 5,   Look = "Gem", Color = Color3.fromRGB(50, 180, 140) },
 	ImperialJade = { Rarity = 4, Tier = "Epic",      Income = 260, Weight = 3.5, Look = "Gem", Color = Color3.fromRGB(20, 150, 80), DisplayName = "Imperial Jade" },
 	StarSapphire = { Rarity = 4, Tier = "Legendary", Income = 550, Weight = 1.5, Look = "Gem", Color = Color3.fromRGB(30, 60, 200), DisplayName = "Star Sapphire" },
-	PhoenixFeather = { Rarity = 4, Income = 6000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	PhoenixFeather = { Rarity = 4, Income = 6000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 120, 30), DisplayName = "Phoenix Feather", Hint = "Still warm." },
-	EyeOfTheStorm = { Rarity = 4, Income = 15000, Secret = "Mega", Chance = 0.000001, Look = "Gem",
+	EyeOfTheStorm = { Rarity = 4, Income = 15000, Secret = "Mega", Chance = 0.00004, Look = "Gem",
 		Color = Color3.fromRGB(120, 200, 255), DisplayName = "Eye of the Storm", Hint = "Thunder in a stone." },
 
 	-- Legendary crate: precious
@@ -237,11 +237,11 @@ local GEMS = {
 	BlueDiamond = { Rarity = 5, Tier = "Epic",      Income = 1100, Weight = 3.5, Look = "Gem", Color = Color3.fromRGB(80, 160, 255), DisplayName = "Blue Diamond" },
 	RoyalSceptre = { Rarity = 5, Tier = "Exotic", Income = 4500, Weight = 0.2, Look = "Gem", Color = Color3.fromRGB(255, 205, 70), DisplayName = "Royal Sceptre" },
 	PinkStarDiamond = { Rarity = 5, Tier = "Legendary", Income = 2200, Weight = 1.5, Look = "Gem", Color = Color3.fromRGB(255, 140, 200), DisplayName = "Pink Star Diamond" },
-	CrownOfTheIsland = { Rarity = 5, Income = 12000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	CrownOfTheIsland = { Rarity = 5, Income = 12000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 215, 90), DisplayName = "Crown of the Island", Hint = "Fit for a ruler." },
-	DragonsEye = { Rarity = 5, Income = 5000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	DragonsEye = { Rarity = 5, Income = 5000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(255, 60, 40), DisplayName = "Dragon's Eye", Hint = "It blinked." },
-	HeartOfTheIsland = { Rarity = 5, Income = 40000, Secret = "Mega", Chance = 0.000001, Look = "Gem",
+	HeartOfTheIsland = { Rarity = 5, Income = 40000, Secret = "Mega", Chance = 0.00004, Look = "Gem",
 		Color = Color3.fromRGB(80, 255, 140), DisplayName = "Heart of the Island", Hint = "The island's pulse." },
 
 	-- Mythic crate: magical
@@ -253,11 +253,11 @@ local GEMS = {
 	TimeCrystal     = { Rarity = 6, Tier = "Rare",      Income = 3200,  Weight = 5,   Look = "Gem", Color = Color3.fromRGB(120, 255, 230), DisplayName = "Time Crystal" },
 	SoulGem         = { Rarity = 6, Tier = "Epic",      Income = 5000,  Weight = 3.5, Look = "Gem", Color = Color3.fromRGB(150, 80, 255), DisplayName = "Soul Gem" },
 	PhilosophersStone = { Rarity = 6, Tier = "Legendary", Income = 10000, Weight = 1.5, Look = "Gem", Color = Color3.fromRGB(230, 20, 40), DisplayName = "Philosopher's Stone" },
-	VoidShard = { Rarity = 6, Income = 15000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	VoidShard = { Rarity = 6, Income = 15000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(90, 0, 160), DisplayName = "Void Shard", Hint = "A piece of nothing." },
-	MeteoriteCore = { Rarity = 6, Income = 35000, Secret = "Secret", Chance = 0.00001, Look = "Rock",
+	MeteoriteCore = { Rarity = 6, Income = 35000, Secret = "Secret", Chance = 0.0001, Look = "Rock",
 		Color = Color3.fromRGB(90, 50, 40), DisplayName = "Meteorite Core", Hint = "Fell from the sky." },
-	ShardOfCreation = { Rarity = 6, Income = 100000, Secret = "Mega", Chance = 0.000001, Look = "Gem",
+	ShardOfCreation = { Rarity = 6, Income = 100000, Secret = "Mega", Chance = 0.00004, Look = "Gem",
 		Color = Color3.fromRGB(255, 255, 255), DisplayName = "Shard of Creation", Hint = "Where it all began." },
 
 	-- Celestial: from the stars. Its own loot table, Tier = rarity inside the crate.
@@ -269,11 +269,11 @@ local GEMS = {
 	StarlightCrystal = { Rarity = 9, Tier = "Rare", Income = 7500,  Weight = 5,   Look = "Gem",  Color = Color3.fromRGB(255, 245, 170), DisplayName = "Starlight Crystal" },
 	NebulaOpal  = { Rarity = 9, Tier = "Epic",      Income = 12000, Weight = 3.5, Look = "Gem",  Color = Color3.fromRGB(180, 100, 255), DisplayName = "Nebula Opal" },
 	GalaxyHeart = { Rarity = 9, Tier = "Legendary", Income = 25000, Weight = 1.5, Look = "Gem",  Color = Color3.fromRGB(255, 120, 220), DisplayName = "Galaxy Heart" },
-	ShootingStar = { Rarity = 9, Income = 50000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	ShootingStar = { Rarity = 9, Income = 50000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(255, 250, 210), DisplayName = "Shooting Star", Hint = "Make a wish." },
-	SupernovaCore = { Rarity = 9, Income = 120000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	SupernovaCore = { Rarity = 9, Income = 120000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 240, 200), DisplayName = "Supernova Core", Hint = "A dying star's last light." },
-	BlackHole = { Rarity = 9, Income = 400000, Secret = "Mega", Chance = 0.000001, Look = "Gem",
+	BlackHole = { Rarity = 9, Income = 400000, Secret = "Mega", Chance = 0.00004, Look = "Gem",
 		Color = Color3.fromRGB(25, 10, 45), DisplayName = "Black Hole", Hint = "Even light can't escape." },
 
 	-- Ancient crate: relics dug up from the island. Exotic = 0.2%, between Legendary and the secrets.
@@ -286,11 +286,11 @@ local GEMS = {
 	SunDisc       = { Rarity = 11, Tier = "Epic",      Income = 55000,  Weight = 3.5, Look = "Gem",  Color = Color3.fromRGB(255, 190, 50), DisplayName = "Sun Disc" },
 	PharaohsMask  = { Rarity = 11, Tier = "Legendary", Income = 100000, Weight = 1.5, Look = "Gem",  Color = Color3.fromRGB(255, 200, 60), DisplayName = "Pharaoh's Mask" },
 	GoldenIdol    = { Rarity = 11, Tier = "Exotic",    Income = 250000, Weight = 0.2, Look = "Gem",  Color = Color3.fromRGB(255, 200, 40), DisplayName = "Golden Idol" },
-	CursedAmulet = { Rarity = 11, Income = 800000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	CursedAmulet = { Rarity = 11, Income = 800000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(120, 255, 140), DisplayName = "Cursed Amulet", Hint = "Don't put it on." },
-	EternalTorch = { Rarity = 11, Income = 2000000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	EternalTorch = { Rarity = 11, Income = 2000000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 160, 60), DisplayName = "Eternal Torch", Hint = "It has burned for 5,000 years." },
-	CrystalPyramid = { Rarity = 11, Income = 6000000, Secret = "Mega", Chance = 0.000001, Look = "Gem",
+	CrystalPyramid = { Rarity = 11, Income = 6000000, Secret = "Mega", Chance = 0.00004, Look = "Gem",
 		Color = Color3.fromRGB(140, 230, 255), DisplayName = "Crystal Pyramid", Hint = "The builders were never found." },
 
 	-- Divine crate: sparkles.
@@ -302,11 +302,11 @@ local GEMS = {
 	HeavenlyPearl = { Rarity = 12, Tier = "Rare",      Income = 520000,  Weight = 5,   Look = "Gem",  Color = Color3.fromRGB(255, 248, 235), DisplayName = "Heavenly Pearl" },
 	SeraphCrystal = { Rarity = 12, Tier = "Epic",      Income = 800000,  Weight = 3.5, Look = "Gem",  Color = Color3.fromRGB(255, 190, 130), DisplayName = "Seraph Crystal" },
 	HolyGrail     = { Rarity = 12, Tier = "Legendary", Income = 1500000, Weight = 1.5, Look = "Gem",  Color = Color3.fromRGB(255, 210, 90), DisplayName = "Holy Grail" },
-	AngelsHalo = { Rarity = 12, Income = 12000000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	AngelsHalo = { Rarity = 12, Income = 12000000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(255, 235, 130), DisplayName = "Angel's Halo", Hint = "Someone up there lost it." },
-	WingsOfDawn = { Rarity = 12, Income = 30000000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	WingsOfDawn = { Rarity = 12, Income = 30000000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 200, 170), DisplayName = "Wings of Dawn", Hint = "First light, taking flight." },
-	Divinium = { Rarity = 12, Income = 90000000, Secret = "Mega", Chance = 0.000001, Look = "Gem",
+	Divinium = { Rarity = 12, Income = 90000000, Secret = "Mega", Chance = 0.00004, Look = "Gem",
 		Color = Color3.fromRGB(255, 235, 160), Hint = "The purest ore there is." },
 
 	BrokenCompass = {Rarity=13, DisplayName="Broken Compass", Income=3000, Color=Color3.fromHex("C76A56"), Look="Gem", Tier="Common", Weight=30},
@@ -338,7 +338,7 @@ local GEMS = {
 	CursedRuby   = { Rarity = 7, Tier = "Rare",      Income = 620,  Weight = 5,   Look = "Gem", Color = Color3.fromRGB(130, 0, 30), DisplayName = "Cursed Ruby" },
 	BloodChalice = { Rarity = 7, Tier = "Epic",      Income = 950,  Weight = 3.5, Look = "Gem", Color = Color3.fromRGB(180, 140, 60), DisplayName = "Blood Chalice" },
 	BloodCrown   = { Rarity = 7, Tier = "Legendary", Income = 2000, Weight = 1.5, Look = "Gem", Color = Color3.fromRGB(170, 10, 30), DisplayName = "Blood Crown" },
-	EyeOfTheBloodMoon = { Rarity = 7, Income = 20000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	EyeOfTheBloodMoon = { Rarity = 7, Income = 20000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 30, 30), DisplayName = "Eye of the Blood Moon", Hint = "It only opens under a red sky." },
 
 	-- High Noon Crate (High Noon event only): the Wild West
@@ -350,9 +350,9 @@ local GEMS = {
 	RattlerFang    = { Rarity = 10, Tier = "Rare",      Income = 700,  Weight = 5,   Look = "Gem",  Color = Color3.fromRGB(235, 225, 200), DisplayName = "Rattler Fang" },
 	GoldenSpur     = { Rarity = 10, Tier = "Epic",      Income = 1100, Weight = 3.5, Look = "Gem",  Color = Color3.fromRGB(255, 200, 60), DisplayName = "Golden Spur" },
 	OutlawsTreasure = { Rarity = 10, Tier = "Legendary", Income = 2300, Weight = 1.5, Look = "Gem", Color = Color3.fromRGB(255, 215, 90), DisplayName = "Outlaw's Treasure" },
-	MiragePearl = { Rarity = 10, Income = 6000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	MiragePearl = { Rarity = 10, Income = 6000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(150, 230, 255), DisplayName = "Mirage Pearl", Hint = "Is it even there?" },
-	NoonSun = { Rarity = 10, Income = 24000, Secret = "Secret", Chance = 0.00001, Look = "Gem",
+	NoonSun = { Rarity = 10, Income = 24000, Secret = "Secret", Chance = 0.0001, Look = "Gem",
 		Color = Color3.fromRGB(255, 230, 120), DisplayName = "Noon Sun", Hint = "Twelve o'clock, every day." },
 
 	-- Snow Crate (Snowstorm event only). A beginner-friendly event crate.
@@ -364,9 +364,9 @@ local GEMS = {
 	PolarPearl    = { Rarity = 8, Tier = "Rare",      Income = 75,  Weight = 5,   Look = "Gem",  Color = Color3.fromRGB(235, 245, 255), DisplayName = "Polar Pearl" },
 	FrostDiamond  = { Rarity = 8, Tier = "Epic",      Income = 120, Weight = 3.5, Look = "Gem",  Color = Color3.fromRGB(190, 235, 255), DisplayName = "Frost Diamond" },
 	WinterCrown   = { Rarity = 8, Tier = "Legendary", Income = 250, Weight = 1.5, Look = "Gem",  Color = Color3.fromRGB(160, 215, 255), DisplayName = "Winter Crown" },
-	SnowGlobe = { Rarity = 8, Income = 1000, Secret = "Mini", Chance = 0.0001, Look = "Gem",
+	SnowGlobe = { Rarity = 8, Income = 1000, Secret = "Mini", Chance = 0.0004, Look = "Gem",
 		Color = Color3.fromRGB(200, 230, 255), DisplayName = "Snow Globe", Hint = "A tiny storm inside." },
-	HeartOfTheBlizzard = { Rarity = 8, Income = 10000, Secret = "Ultra", Chance = 0.000004, Look = "Gem",
+	HeartOfTheBlizzard = { Rarity = 8, Income = 10000, Secret = "Ultra", Chance = 0.00002, Look = "Gem",
 		Color = Color3.fromRGB(110, 220, 255), DisplayName = "Heart of the Blizzard", Hint = "Beats only in the coldest storm." },
 }
 
@@ -602,7 +602,7 @@ local CODES = {
 ------------------------------------------------------------------
 -- GROUP REWARD, VIP AND DAILY SPIN
 ------------------------------------------------------------------
-local GROUP_ID = 0                 -- your Roblox group ID (0 = group reward off). The Rewards button (RewardsUI) reads it too.
+local GROUP_ID = 70088508          -- Steal a Gem group (0 = group reward off). The Rewards button (RewardsUI) reads it too.
 local GROUP_REWARD_CASH = 50       -- one-time reward for joining: 50 GEMS (name kept so nothing else breaks)
 local GROUP_REWARD_CRATE = 3       -- one-time crate (3 = Rare)
 local GROUP_UNBOX_BONUS = 0.03     -- 3% faster unboxing while in the group
@@ -7337,8 +7337,7 @@ end
 -- (hidden until the Developer Product ID is set; Robux skips the cooldown).
 local SUMMONS = {
 	{ Id = "CrateRain", Name = "Crate Rain", RobuxPrice = 99, ProductId = 0 },  -- Robux only: 25 free crates pour into the plaza
-	-- Events can't be bought any more, except the Blood Moon for Robux
-	{ Id = "BloodMoon", Name = "Blood Moon", IsEvent = true, RobuxPrice = 59, ProductId = 0 },
+	-- Events (Blood Moon included) can't be bought. They only start on the normal event timer.
 	-- Paid boosts apply to everyone in this server for 30 minutes.
 	{ Id = "ServerLuck", Name = "Server Luck x2", RobuxPrice = 49, ProductId = 3744907281 },
 	{ Id = "ServerMutation", Name = "Server Mutation x2", RobuxPrice = 49, ProductId = 3744907494 },
@@ -8435,8 +8434,10 @@ do
 	timerLabel.Parent = bg
 
 	local REFRESH_EVERY = 120
+	local nextAt = os.clock() + 15
+	-- Admin "Refresh now" (/lbrefresh): the loop below refreshes within a second
+	SNOW.RefreshLeaderboards = function() nextAt = os.clock() end
 	task.spawn(function()
-		local nextAt = os.clock() + 15
 		while true do
 			local left = math.max(0, math.ceil(nextAt - os.clock()))
 			timerLabel.Text = string.format("Leaderboard refresh in: %d:%02d", math.floor(left / 60), left % 60)
@@ -9622,6 +9623,14 @@ local function savePlayer(player, leaving)
 				if (old.Profile.ResetVersion or 0) ~= (data.Profile.ResetVersion or 0) then return nil end
 				if (old.Profile.AdminGiftSeq or 0) > (data.Profile.AdminGiftSeq or 0) then return nil end
 				SNOW.mergeDonations(data.Profile, old.Profile.DonationReceipts)
+				-- A gift bought in another server is written straight into this save. Keep it
+				-- instead of overwriting it with this server's older copy. Gifts are never removed.
+				for key, owned in pairs(old.Profile.GiftedPasses or {}) do
+					if owned == true then
+						data.Profile.GiftedPasses = data.Profile.GiftedPasses or {}
+						data.Profile.GiftedPasses[key] = true
+					end
+				end
 				data.Profile.RobuxSpent=math.max(data.Profile.RobuxSpent or 0,old.Profile.RobuxSpent or 0)
 				data.Profile.TotalEarned = math.max(data.Profile.TotalEarned or 0, old.Profile.TotalEarned or 0)
 			end
@@ -9844,21 +9853,23 @@ function Social.ProcessProduct(receipt)
 		if packEntry then return Social.StoreReceipt(player,receipt,packEntry,storeConfig) end
 	end
 
-	-- Count Robux spent for the Top Donators board
-	do
+	-- Count Robux spent for the Top Donators board, only once the purchase is granted.
+	-- (Counting before delivery counted retried receipts twice.)
+	local function granted()
 		local prof = profile[player]
 		if prof then
 			prof.RobuxSpent = (prof.RobuxSpent or 0) + (receipt.CurrencySpent or 0)
 			-- products only (not gamepasses): counts toward the Donator title
 			prof.ProductRobux = (prof.ProductRobux or 0) + (receipt.CurrencySpent or 0)
 		end
+		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 
-	-- Summons bought with Robux (Crate Rain, Snowstorm, Blood Moon)
+	-- Summons bought with Robux (Crate Rain and server boosts)
 	local boughtSummon = CashShop.summonProducts[receipt.ProductId]
 	if boughtSummon then
 		CashShop.grantSummon(player, boughtSummon)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Cash Shop crates bought with Robux
@@ -9867,7 +9878,7 @@ function Social.ProcessProduct(receipt)
 		if not saveAllowed[player] or not profile[player] then return Enum.ProductPurchaseDecision.NotProcessedYet end
 		if CashShop.grantRobux(player, crateIndex) then
 			task.spawn(savePlayer,player)
-			return Enum.ProductPurchaseDecision.PurchaseGranted
+			return granted()
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
@@ -9921,7 +9932,7 @@ function Social.ProcessProduct(receipt)
 			notify(player, "Couldn't find who the gift was for, so you got " .. pass.Name .. " yourself")
 		end
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Instant Unbox and Re-spin
@@ -9944,7 +9955,7 @@ function Social.ProcessProduct(receipt)
 			notify(player,"Instant Unbox saved for your next "..price.." R$ timer")
 		end
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 	if RESPIN_PRODUCT_ID ~= 0 and receipt.ProductId == RESPIN_PRODUCT_ID then
 		local prof = profile[player]
@@ -9954,7 +9965,7 @@ function Social.ProcessProduct(receipt)
 		prof.ExtraSpins = (prof.ExtraSpins or 0) + 1
 		shopEvent:FireClient(player, "SpinRefresh", spinInfo(player))
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Robux stash slot (#4)
@@ -9968,7 +9979,7 @@ function Social.ProcessProduct(receipt)
 		if plot and plot.UpdateStash then plot.UpdateStash() end
 		notify(player, "Stash slot unlocked!")
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Robux upgrades
@@ -9990,7 +10001,7 @@ function Social.ProcessProduct(receipt)
 			savedPlot[player] = saved
 		end
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Instant steals
@@ -10015,7 +10026,7 @@ function Social.ProcessProduct(receipt)
 		task.spawn(savePlayer, p.Plot.Owner)
 	end
 	task.spawn(savePlayer, player)
-	return Enum.ProductPurchaseDecision.PurchaseGranted
+	return granted()
 end
 
 ------------------------------------------------------------------
@@ -10549,6 +10560,9 @@ local function runAdminCommand(admin, message)
 	elseif command == "/craterain" then
 		Social.CrateRain()
 		result = "Crate rain started"
+	elseif command == "/lbrefresh" then
+		if SNOW.RefreshLeaderboards then SNOW.RefreshLeaderboards() end
+		result = "Leaderboards refreshing now"
 	elseif command == "/resetspin" then
 		prof.LastSpin = 0
 		result = "Daily spin reset"
@@ -10759,7 +10773,7 @@ task.spawn(function()
 	local TextChatService = game:GetService("TextChatService")
 	local folder = TextChatService:WaitForChild("TextChatCommands", 15)
 	if folder then
-		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid" }) do
+		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid", "lbrefresh" }) do
 			local cmd = Instance.new("TextChatCommand")
 			cmd.Name = "Admin_" .. name
 			cmd.PrimaryAlias = "/" .. name

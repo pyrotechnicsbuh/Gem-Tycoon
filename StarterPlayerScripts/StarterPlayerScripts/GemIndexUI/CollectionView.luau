@@ -5,7 +5,11 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 	local palette = {Common="CBC9DB", Uncommon="7DE397", Rare="72BCFF", Epic="C592FF",
 		Legendary="FFCD55", Exotic="FF99DD", Mini="FFD250", Secret="FF96CA", Mega="FF767E", Ultra="7AF4FF"}
 	local function chance(n)
-		if n>0 and n<.0001 then return string.format("%.12f",n*100):gsub("0+$",""):gsub("%.$","").."%" end
+		-- Below 0.1%: "1 in 2,500" (a percentage needs too many decimals to read)
+		if n>0 and n<.001 then
+			local count=tostring(math.floor(1/n+.5)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+			return "1 in "..count
+		end
 		return string.format("%.2f",n*100):gsub("0+$",""):gsub("%.$","").."%"
 	end
 	local function box(parent,name,x,y,w,h,color,kind,radius)

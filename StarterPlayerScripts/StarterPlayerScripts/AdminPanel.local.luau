@@ -348,6 +348,10 @@ for _, tier in ipairs(CRATE_TIERS) do
 end
 
 -- Gamepass perks for the target (free, saved)
+-- Leaderboards: refresh the boards now instead of waiting for the 2-minute timer
+local boards=section(2,"Leaderboards   •   This server",1,"Events")
+button(boards,"Refresh now",GREEN,function() run("/lbrefresh",true) end)
+
 local starterPack=section(2,"Starter Pack   •   Once per player",1)
 local giveStarter=button(starterPack,"Give Starter Pack",GREEN,function() run("/starterpack") end)
 starterPack:FindFirstChildOfClass("UIGridLayout").CellSize=UDim2.fromOffset(192,32)
