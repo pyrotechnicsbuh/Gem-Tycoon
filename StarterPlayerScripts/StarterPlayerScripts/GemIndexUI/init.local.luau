@@ -1506,7 +1506,11 @@ do
 			paint()
 		end
 		local function percent(chance)
-			if chance>0 and chance<.0001 then return string.format("%.12f",chance*100):gsub("0+$",""):gsub("%.$","").."%" end
+			-- Below 0.1%: "1 in 2,500" (a percentage needs too many decimals to read)
+			if chance>0 and chance<.001 then
+				local count=tostring(math.floor(1/chance+.5)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+				return "1 in "..count
+			end
 			return string.format("%.2f",chance*100):gsub("0+$",""):gsub("%.$","").."%"
 		end
 		local function comparison(a,b)

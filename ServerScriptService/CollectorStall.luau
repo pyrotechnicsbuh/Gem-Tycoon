@@ -78,13 +78,13 @@ function Stall.build(parent,origin)
 		local x=i*1.38
 		local cloth=i%2==0 and "201F2D" or "312639"
 		for _,s in ipairs({-1,1}) do
-			box(C(x,8.97,s*1.99)*A(s*.34,0,0),1.39,.24,4.27,cloth,M.Fabric)
+			part("Roof",C(x,8.97,s*1.99)*A(s*.34,0,0),1.39,.24,4.27,cloth,M.Fabric,true) -- solid: players can stand on the roof
 		end
 		local h=i%2==0 and .75 or .58
 		box(C(x,8.27-h/2,-3.98),1.38,h,.16,cloth,M.Fabric)
 		box(C(x,8.27-h,-3.98),1.38,.068,.17,gold)
 	end
-	box(C(0,9.79,0),15.65,.18,.21,gold,M.Metal)
+	part("RoofRidge",C(0,9.79,0),15.65,.18,.21,gold,M.Metal,true)
 	box(C(0,8.32,-4.06),15.47,.14,.16,edge,M.Wood)
 	for _,s in ipairs({-1,1}) do
 		box(C(0,8.72+s*.79,-4.22),9.2,.09,.19,gold,M.Metal)

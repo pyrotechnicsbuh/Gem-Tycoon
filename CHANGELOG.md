@@ -7,6 +7,10 @@
 - Robux spent now counts toward Top Donators and the Donator title only once a purchase is granted. Retried receipts for crates, gifts, unboxes, the stash, upgrades, steals and summons no longer count twice.
 - Saves keep gifted passes already in the stored profile. A gift written to an offline save while the receiver plays in another server is no longer overwritten by that server's older copy.
 - Added Admin > Events > Leaderboards > Refresh now and /lbrefresh to refresh this server's boards within a second.
+- Raised base secret odds per crate: Mini 1 in 2,500 (was 10,000), Secret 1 in 10,000 (was 100,000), Mega 1 in 25,000 (was 1,000,000), Ultra 1 in 50,000 (was 250,000). Luck and Mythic multipliers apply as before. Plain Secrets no longer meet the 1 in 100,000 cross-server announcement threshold; Mega and Ultra still announce everywhere.
+- Odds below 0.1% in the Gem Index and Mythic odds show as "1 in N" instead of long decimals.
+- Path lamp heads bought from the shop are solid on real plots, so players can stand on them. Shop previews are unchanged.
+- The Collector's roof panels and ridge are solid.
 
 ## 2026-12-15
 

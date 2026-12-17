@@ -225,6 +225,10 @@ function Decor.apply(plot,style,tag)
 		for _,frame in ipairs(plot.PathLamps) do
 			Decor.head(folder,frame*CF(0,id=="Lamp_Auto" and .5 or .98,0),id,light.Color,plot.Tints)
 		end
+		-- Lamp heads on real paths are solid, so players can stand on them (previews stay non-solid)
+		for _,p in ipairs(folder:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanCollide=true p.CanQuery=true end
+		end
 		folder.Parent=path.Parent
 		plot.Heads=folder
 		plot.HeadId=id
