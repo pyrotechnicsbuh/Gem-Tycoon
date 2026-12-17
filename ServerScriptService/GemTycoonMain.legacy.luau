@@ -602,7 +602,7 @@ local CODES = {
 ------------------------------------------------------------------
 -- GROUP REWARD, VIP AND DAILY SPIN
 ------------------------------------------------------------------
-local GROUP_ID = 0                 -- your Roblox group ID (0 = group reward off). The Rewards button (RewardsUI) reads it too.
+local GROUP_ID = 70088508          -- Steal a Gem group (0 = group reward off). The Rewards button (RewardsUI) reads it too.
 local GROUP_REWARD_CASH = 50       -- one-time reward for joining: 50 GEMS (name kept so nothing else breaks)
 local GROUP_REWARD_CRATE = 3       -- one-time crate (3 = Rare)
 local GROUP_UNBOX_BONUS = 0.03     -- 3% faster unboxing while in the group
@@ -7337,8 +7337,7 @@ end
 -- (hidden until the Developer Product ID is set; Robux skips the cooldown).
 local SUMMONS = {
 	{ Id = "CrateRain", Name = "Crate Rain", RobuxPrice = 99, ProductId = 0 },  -- Robux only: 25 free crates pour into the plaza
-	-- Events can't be bought any more, except the Blood Moon for Robux
-	{ Id = "BloodMoon", Name = "Blood Moon", IsEvent = true, RobuxPrice = 59, ProductId = 0 },
+	-- Events (Blood Moon included) can't be bought. They only start on the normal event timer.
 	-- Paid boosts apply to everyone in this server for 30 minutes.
 	{ Id = "ServerLuck", Name = "Server Luck x2", RobuxPrice = 49, ProductId = 3744907281 },
 	{ Id = "ServerMutation", Name = "Server Mutation x2", RobuxPrice = 49, ProductId = 3744907494 },
@@ -8435,8 +8434,10 @@ do
 	timerLabel.Parent = bg
 
 	local REFRESH_EVERY = 120
+	local nextAt = os.clock() + 15
+	-- Admin "Refresh now" (/lbrefresh): the loop below refreshes within a second
+	SNOW.RefreshLeaderboards = function() nextAt = os.clock() end
 	task.spawn(function()
-		local nextAt = os.clock() + 15
 		while true do
 			local left = math.max(0, math.ceil(nextAt - os.clock()))
 			timerLabel.Text = string.format("Leaderboard refresh in: %d:%02d", math.floor(left / 60), left % 60)
@@ -9622,6 +9623,14 @@ local function savePlayer(player, leaving)
 				if (old.Profile.ResetVersion or 0) ~= (data.Profile.ResetVersion or 0) then return nil end
 				if (old.Profile.AdminGiftSeq or 0) > (data.Profile.AdminGiftSeq or 0) then return nil end
 				SNOW.mergeDonations(data.Profile, old.Profile.DonationReceipts)
+				-- A gift bought in another server is written straight into this save. Keep it
+				-- instead of overwriting it with this server's older copy. Gifts are never removed.
+				for key, owned in pairs(old.Profile.GiftedPasses or {}) do
+					if owned == true then
+						data.Profile.GiftedPasses = data.Profile.GiftedPasses or {}
+						data.Profile.GiftedPasses[key] = true
+					end
+				end
 				data.Profile.RobuxSpent=math.max(data.Profile.RobuxSpent or 0,old.Profile.RobuxSpent or 0)
 				data.Profile.TotalEarned = math.max(data.Profile.TotalEarned or 0, old.Profile.TotalEarned or 0)
 			end
@@ -9844,21 +9853,23 @@ function Social.ProcessProduct(receipt)
 		if packEntry then return Social.StoreReceipt(player,receipt,packEntry,storeConfig) end
 	end
 
-	-- Count Robux spent for the Top Donators board
-	do
+	-- Count Robux spent for the Top Donators board, only once the purchase is granted.
+	-- (Counting before delivery counted retried receipts twice.)
+	local function granted()
 		local prof = profile[player]
 		if prof then
 			prof.RobuxSpent = (prof.RobuxSpent or 0) + (receipt.CurrencySpent or 0)
 			-- products only (not gamepasses): counts toward the Donator title
 			prof.ProductRobux = (prof.ProductRobux or 0) + (receipt.CurrencySpent or 0)
 		end
+		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 
-	-- Summons bought with Robux (Crate Rain, Snowstorm, Blood Moon)
+	-- Summons bought with Robux (Crate Rain and server boosts)
 	local boughtSummon = CashShop.summonProducts[receipt.ProductId]
 	if boughtSummon then
 		CashShop.grantSummon(player, boughtSummon)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Cash Shop crates bought with Robux
@@ -9867,7 +9878,7 @@ function Social.ProcessProduct(receipt)
 		if not saveAllowed[player] or not profile[player] then return Enum.ProductPurchaseDecision.NotProcessedYet end
 		if CashShop.grantRobux(player, crateIndex) then
 			task.spawn(savePlayer,player)
-			return Enum.ProductPurchaseDecision.PurchaseGranted
+			return granted()
 		end
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
@@ -9921,7 +9932,7 @@ function Social.ProcessProduct(receipt)
 			notify(player, "Couldn't find who the gift was for, so you got " .. pass.Name .. " yourself")
 		end
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Instant Unbox and Re-spin
@@ -9944,7 +9955,7 @@ function Social.ProcessProduct(receipt)
 			notify(player,"Instant Unbox saved for your next "..price.." R$ timer")
 		end
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 	if RESPIN_PRODUCT_ID ~= 0 and receipt.ProductId == RESPIN_PRODUCT_ID then
 		local prof = profile[player]
@@ -9954,7 +9965,7 @@ function Social.ProcessProduct(receipt)
 		prof.ExtraSpins = (prof.ExtraSpins or 0) + 1
 		shopEvent:FireClient(player, "SpinRefresh", spinInfo(player))
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Robux stash slot (#4)
@@ -9968,7 +9979,7 @@ function Social.ProcessProduct(receipt)
 		if plot and plot.UpdateStash then plot.UpdateStash() end
 		notify(player, "Stash slot unlocked!")
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Robux upgrades
@@ -9990,7 +10001,7 @@ function Social.ProcessProduct(receipt)
 			savedPlot[player] = saved
 		end
 		task.spawn(savePlayer, player)
-		return Enum.ProductPurchaseDecision.PurchaseGranted
+		return granted()
 	end
 
 	-- Instant steals
@@ -10015,7 +10026,7 @@ function Social.ProcessProduct(receipt)
 		task.spawn(savePlayer, p.Plot.Owner)
 	end
 	task.spawn(savePlayer, player)
-	return Enum.ProductPurchaseDecision.PurchaseGranted
+	return granted()
 end
 
 ------------------------------------------------------------------
@@ -10549,6 +10560,9 @@ local function runAdminCommand(admin, message)
 	elseif command == "/craterain" then
 		Social.CrateRain()
 		result = "Crate rain started"
+	elseif command == "/lbrefresh" then
+		if SNOW.RefreshLeaderboards then SNOW.RefreshLeaderboards() end
+		result = "Leaderboards refreshing now"
 	elseif command == "/resetspin" then
 		prof.LastSpin = 0
 		result = "Daily spin reset"
@@ -10759,7 +10773,7 @@ task.spawn(function()
 	local TextChatService = game:GetService("TextChatService")
 	local folder = TextChatService:WaitForChild("TextChatCommands", 15)
 	if folder then
-		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid" }) do
+		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid", "lbrefresh" }) do
 			local cmd = Instance.new("TextChatCommand")
 			cmd.Name = "Admin_" .. name
 			cmd.PrimaryAlias = "/" .. name

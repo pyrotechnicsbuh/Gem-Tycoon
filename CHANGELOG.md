@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-17
+
+- Removed the Blood Moon Robux summon. Events can no longer be bought and still start on the normal event timer.
+- Set the group reward to group 70088508.
+- Robux spent now counts toward Top Donators and the Donator title only once a purchase is granted. Retried receipts for crates, gifts, unboxes, the stash, upgrades, steals and summons no longer count twice.
+- Saves keep gifted passes already in the stored profile. A gift written to an offline save while the receiver plays in another server is no longer overwritten by that server's older copy.
+- Added Admin > Events > Leaderboards > Refresh now and /lbrefresh to refresh this server's boards within a second.
+
 ## 2026-12-15
 
 - Show “One left!” without numbers when one opening remains.

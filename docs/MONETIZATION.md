@@ -30,6 +30,14 @@ Social.GemPackReceipt handles fixed payouts before the generic spend counter. Do
 
 All five products were enabled and checked against MarketplaceService on December 14, 2026. The catalog holds the real product IDs. IconId 0 uses a native crystal pile in the game. Custom product thumbnails are managed separately in Roblox.
 
+## Spending counters and gifts
+
+Store, Gem pack, Mythic pack and donation receipts keep their own spending totals. All other developer products (summons, Cash Shop crates, pass gifts, Instant Unbox, respins, the stash, Robux upgrades and Instant Steals) add CurrencySpent to RobuxSpent and ProductRobux through granted() in Social.ProcessProduct, only on the path that returns PurchaseGranted. A receipt that returns NotProcessedYet adds nothing, so a retry counts once.
+
+Pass gifts for an absent receiver are written to their saved profile. savePlayer merges GiftedPasses from the stored profile, so a server holding an older copy keeps the gift. Gifted passes are never revoked, and admin removals use AdminPasses.
+
+Events cannot be bought. The SUMMONS table has no Blood Moon entry.
+
 ## Purchase diagnostics
 
 In Player tools, select a player or search by username, then choose View purchases. Only the two server-allowlisted user IDs may read the history. Group membership grants no in-game admin rights.
