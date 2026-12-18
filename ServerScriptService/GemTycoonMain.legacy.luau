@@ -163,6 +163,7 @@ local RARITIES = {
 	{ Name = "Divine", Color = Color3.fromRGB(255, 230, 150), Weight = 0, UnboxTime = 3600, GemReward = 30000, Price = 5000000000, Glow = true },
 	{ Name="Collector’s Cache", Color=Color3.fromHex("B280FF"), Weight=0, UnboxTime=600, GemReward=2500, Merchant=true },
 	{ Name="Golden Collector’s Cache", Color=Color3.fromHex("FFCC54"), Weight=0, UnboxTime=600, GemReward=2500, Merchant=true, Golden=true },
+	{ Name="Christmas", Color=Color3.fromHex("FF5264"), Weight=0, UnboxTime=240, GemReward=75, Glow=true, Event="Christmas 2026" },
 }
 local SECRET_COLOR = Color3.fromRGB(255, 255, 255)
 local MEGA_COLOR = Color3.fromRGB(255, 50, 50)
@@ -174,6 +175,13 @@ local ULTRA_COLOR = Color3.fromRGB(110, 220, 255) -- Ultra Secret: between Secre
 -- Secret kinds: "Mini" 1 in 2,500, "Secret" 1 in 10,000, "Mega" 1 in 25,000, "Ultra" (Snow event) 1 in 50,000.
 -- Look: "Rock" = dull lump, "Gem" = glowing crystal. Hint shows on the Gem Index.
 local GEMS = {
+	-- Christmas 2026. Keep these IDs after the event for saved items and the Index.
+	CandyCane = { Rarity=15, Tier="Common", Income=35, Weight=40, Look="Gem", Color=Color3.fromHex("F54D59"), DisplayName="Candy Cane" },
+	Snowflake = { Rarity=15, Tier="Uncommon", Income=135, Weight=30, Look="Gem", Color=Color3.fromHex("A1E9FF") },
+	ChristmasOrnament = { Rarity=15, Tier="Rare", Income=360, Weight=18, Look="Gem", Color=Color3.fromHex("35E89E"), DisplayName="Christmas Ornament" },
+	GingerbreadMan = { Rarity=15, Tier="Epic", Income=720, Weight=9, Look="Gem", Color=Color3.fromHex("C77A42"), DisplayName="Gingerbread Man" },
+	SantasHat = { Rarity=15, Tier="Legendary", Income=1500, Weight=2.9, Look="Gem", Color=Color3.fromHex("FF334D"), DisplayName="Santa's Hat" },
+	NorthStar = { Rarity=15, Secret="Secret", Income=5000, Chance=0.001, Look="Gem", Color=Color3.fromHex("FFDF68"), DisplayName="North Star", Hint="Follow the light above the tree." },
 	-- Every crate has the same loot table shape (Tier = rarity inside the crate):
 	-- 2 Common (30, 25), 2 Uncommon (15, 12), 2 Rare (8, 5), 1 Epic (3.5), 1 Legendary (1.5), plus secrets.
 
@@ -462,6 +470,7 @@ local SHOP_ITEMS = {
 	-- Corner towers
 	{Id="Path_Collector",Slot="PathStyle",Name="Midnight Path",Price=40000,Currency="Gems",Material="Slate",Color=rgb(40,34,52),Collector=true},
 	{Id="Lamp_Collector",Slot="LampStyle",Name="Veiled Lantern",Price=40000,Currency="Gems",Collector=true},
+	{Id="Lamp_Candy",Slot="LampStyle",Name="Candy Cane Lights",Price=1,Currency="Gems",RewardOnly=true},
 	{Id="Tower_Collector",Slot="TowerStyle",Name="Gilded Spires",Price=40000,Currency="Gems",Material="Metal",Color=rgb(38,33,49),Collector=true},
 	{ Id = "Tower_Stone",     Slot = "TowerStyle", Name = "Grey Stone",    Material = "Cobblestone", Color = rgb(70, 70, 78),    Price = 0 },
 	{ Id = "Tower_Brick",     Slot = "TowerStyle", Name = "Red Brick",     Material = "Brick",       Color = rgb(140, 60, 50),   Price = 20000, Currency = "Cash" },
@@ -595,6 +604,7 @@ end
 ------------------------------------------------------------------
 -- Rewards: Cash, Gems, Spins (extra spins on the Daily Spin wheel)
 local CODES = {
+	XMAS2026 = { Active=true, Gems=500, LuckSeconds=900 },
 	WELCOME = { Cash = 200, Gems = 50, Active = true },
 	MARKO = { Spins = 2, Active = true },
 }
@@ -675,6 +685,7 @@ local SPIN_REWARDS = {
 -- Each mutation rolls separately, so one gem can have several (income multiplies).
 -- Event mutations have Chance 0 and only appear during their event.
 local MUTATIONS = {
+	{ Name="Festive", Chance=0, Mult=2, Event="Christmas 2026", Limited=true },
 	{ Name = "Rainbow", Chance = 0.0075, Mult = 5 },
 	{ Name = "Golden",  Chance = 0.05,   Mult = 2 },
 	{ Name = "Shiny",   Chance = 0.06,   Mult = 1.5 },
@@ -717,6 +728,15 @@ SNOW = {
 	StandChance = 0.05,       -- per gem on a stand, every minute of the storm
 	Active = false,
 }
+-- Server clock, midnight Dec 26 through Jan 3 inclusive in Riga (UTC+2).
+SNOW.Xmas = {Tier=15, Start=1798236000, Finish=1799013600, Mode="auto",
+	WorldChance=.25, ElfChance=.55, Cooldown=12*3600, UnboxChance=.01, StandChance=.0015}
+function SNOW.Xmas.active(now)
+	local x=SNOW.Xmas
+	if x.Mode~="auto" then return x.Mode=="on" end
+	now=now or os.time()
+	return now>=x.Start and now<x.Finish
+end
 -- HIGH NOON EVENT: desert sun, High Noon Crates, Scorched (x2) and a little Golden.
 -- About as good as the Blood Moon but a bit rarer (see EVENTS).
 SNOW.HN = {
@@ -1229,6 +1249,23 @@ local function makeGemPart(gem, cframe, parent, level)
 		drips.Size = NumberSequence.new(0.15, 0.06)
 		drips.Parent = visual
 	end
+	if muts:find("Festive") then
+		local lights=Instance.new("ParticleEmitter")
+		lights.Name="FestiveSparkles"
+		lights.Texture="rbxasset://textures/particles/sparkles_main.dds"
+		lights.Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Color3.fromRGB(255,38,61)),
+			ColorSequenceKeypoint.new(.48,Color3.fromRGB(255,55,55)),
+			ColorSequenceKeypoint.new(.52,Color3.fromRGB(45,255,136)),
+			ColorSequenceKeypoint.new(1,Color3.fromRGB(45,255,136))})
+		lights.Rate=5
+		lights.Lifetime=NumberRange.new(.8,1.3)
+		lights.LightEmission=.75
+		lights.Size=NumberSequence.new(.48,0)
+		lights.Speed=NumberRange.new(.7,1.8)
+		lights.SpreadAngle=Vector2.new(160,160)
+		lights.Parent=visual
+	end
 	if muts:find("Zombified") then
 		-- slow green mist
 		local mist = Instance.new("ParticleEmitter")
@@ -1246,6 +1283,7 @@ local function makeGemPart(gem, cframe, parent, level)
 	-- is) and gives off a soft glow in its strongest mutation's colour. No outline box.
 	if gem.Mutation then
 		local TINTS = { -- strongest first: the first one found picks the outline colour
+			{ "Festive", Color3.fromRGB(38,235,134) },
 			{ "Zombified", Color3.fromRGB(110, 210, 80) },
 			{ "Rainbow", Color3.fromRGB(255, 120, 200) },
 			{ "Bloody",  Color3.fromRGB(200, 15, 25) },
@@ -1357,7 +1395,7 @@ local function makeGemPart(gem, cframe, parent, level)
 	if gem.Mutation then
 		local MUTATION_COLORS = {
 			Golden = "#FFC83C", Shiny = "#F4FBFF", Bloody = "#E0202C",
-			Frozen = "#9FDCFF", Lucky = "#72E872", Scorched = "#FF8C2A", Zombified = "#7CDC5A", Wet = "#5A96E6",
+			Frozen = "#9FDCFF", Lucky = "#72E872", Scorched = "#FF8C2A", Zombified = "#7CDC5A", Wet = "#5A96E6", Festive = "#4BFFA4",
 		}
 		local parts = {}
 		for _, name in ipairs(gem.Mutation:split(" ")) do
@@ -1739,6 +1777,7 @@ do
 			end
 		end
 		saved = {}
+		if SNOW.Xmas.paint then SNOW.Xmas.paint() end
 		if eventFolder then
 			eventFolder:Destroy()
 			eventFolder = nil
@@ -2027,7 +2066,7 @@ do
 			Id = item.Id, Slot = item.Slot, Name = item.Name, Price = item.Price,
 			Currency = item.Currency or "Cash", Material = item.Material,
 			Color = item.Color and item.Color:ToHex() or nil, Starter = item.Starter == true, Prestige = item.Prestige,
-			Event = item.Event, Luxury = item.Luxury, Animated = item.Animated, Collector=item.Collector,
+			Event = item.Event, Luxury = item.Luxury, Animated = item.Animated, Collector=item.Collector, RewardOnly=item.RewardOnly,
 		})
 	end
 	-- Shop order inside each tab: free, Cash, Gems, prestige unlocks, Luxury, events; cheapest first in each group
@@ -2215,6 +2254,8 @@ local function publishCatalog()
 	local crates = {}
 	for tier, r in ipairs(RARITIES) do
 		if r.Golden then continue end
+		-- Golden Cache shares the standard Cache page. Never use a saved tier as a UI index.
+		r.Page=#crates+1
 		local crate = { Name = r.Name, Merchant = r.Merchant, Color = r.Color:ToHex(), Weight = r.Weight, UnboxTime = r.UnboxTime, Event = r.Event, CollectionReward = r.GemReward * COLLECTION_REWARD_MULT, Items = {}, Secrets = {} }
 		local total = 0
 		for _, id in ipairs(REGULAR_BY_CRATE[tier]) do
@@ -2296,6 +2337,7 @@ end
 -- Extra mutation chances for a crate being opened right now (Blood Moon)
 local function eventMutationChances(rarity)
 	local chances = {}
+	if SNOW.Xmas.active() then chances.Festive=SNOW.Xmas.UnboxChance end
 	if rarity == BLOOD_TIER then
 		chances.Bloody = BLOODY_CHANCE_BLOOD_CRATE
 	elseif bloodMoonActive then
@@ -2386,6 +2428,7 @@ local function luckFor(player,maximum)
 		luck += require(ReplicatedStorage.RobuxStore).PotionLuck
 	end
 	-- Server Luck boost (someone bought it for everyone): x2
+	if prof and prof.Boosts and (prof.Boosts.XmasLuck or 0)>os.time() then luck*=2 end
 	if Social.ServerLuckUntil > os.time() then
 		luck *= 2
 	end
@@ -3363,6 +3406,10 @@ local function markFound(player, gemId)
 		if not prof.Found[id] and GEMS[id].Tier ~= "Exotic" then return end -- Exotics are a bonus, not needed
 	end
 	prof.CollectionClaimed[key] = true
+	if def.Rarity==SNOW.Xmas.Tier and cosmetics[player] then
+		cosmetics[player].Owned.Lamp_Candy=true
+		shopEvent:FireClient(player,"Notify","Candy Cane Lights unlocked! Equip them in the Base Shop.")
+	end
 	local reward = SNOW.gemReward(player, RARITIES[def.Rarity].GemReward * COLLECTION_REWARD_MULT)
 	local gems = getStat(player, "Gems")
 	if gems then
@@ -3706,6 +3753,9 @@ function SNOW.RevealHome(player,plot,carry)
 	local chances=eventMutationChances(carry.Rarity) or {}
 	if prof.Boosts and (prof.Boosts.Clover or 0)>os.time() then chances.Lucky=.1 end
 	local gem=SNOW.WithMutations(carry.HiddenDrop,mutationMultFor(player),chances)
+	if gem.Mutation and gem.Mutation:find("Festive",1,true) then
+		shopEvent:FireClient(player,"Notify",(GEMS[gem.Id].DisplayName or gem.Id).." is feeling festive!")
+	end
 	local prize=gemName(gem)
 	local message=player.Name.." brought home a suspicious crate... out popped a "..prize.."!"
 	if gem.Id=="SuspiciousCrate" then
@@ -3824,11 +3874,15 @@ local function onBench(plot, i, player)
 			end
 		end
 		if GEMS[gem.Id].Secret=="Secret" then titleHooks.unlock(player,"Secret") end
+		if gem.Id=="NorthStar" then titleHooks.unlock(player,"ChristmasMiracle") end
+		if gem.Mutation and gem.Mutation:find("Festive",1,true) then
+			shopEvent:FireClient(player,"Notify",(GEMS[gem.Id].DisplayName or gem.Id).." is feeling festive!")
+		end
 		-- The opener sees a spinning reel that lands on what they got
 		do
 			local d = GEMS[gem.Id]
 			local token = SNOW.queueReveal(player, plot, slot, gem)
-			shopEvent:FireClient(player, "UnboxReel", { RevealToken = token, Rarity = poolTier, Name = d.DisplayName or gem.Id,
+			shopEvent:FireClient(player, "UnboxReel", { RevealToken = token, Rarity = RARITIES[poolTier].Page, Name = d.DisplayName or gem.Id,
 				Mutation = gem.Mutation, Color = d.Color:ToHex(), Secret = d.Secret, Tier = d.Tier, Income = gemIncome(gem) })
 		end
 		if slot then
@@ -5763,6 +5817,8 @@ function SNOW.WorldDrop(now)
 		rarity=SNOW.Tier
 	elseif SNOW.HN.Active and math.random()<SNOW.HN.CrateChance then
 		rarity=SNOW.HN.Tier
+	elseif SNOW.Xmas.active() and math.random()<SNOW.Xmas.WorldChance then
+		rarity=SNOW.Xmas.Tier
 	else
 		rarity=rollCrateRarity()
 	end
@@ -5887,6 +5943,7 @@ local function mutateStandGems(mutationName, chance)
 						markMutations(owner, gem)
 						showStandGem(plot, i)
 						local SOURCE = {
+							Festive = { "Christmas", Color3.fromRGB(35,230,110) },
 							Frozen = { "The Snowstorm", Color3.fromRGB(150, 220, 255) },
 							Scorched = { "High Noon", Color3.fromRGB(255, 140, 40) },
 							Golden = { "High Noon", Color3.fromRGB(255, 200, 40) },
@@ -5896,8 +5953,9 @@ local function mutateStandGems(mutationName, chance)
 						}
 						local src = SOURCE[mutationName] or { "The Blood Moon", Color3.fromRGB(200, 0, 0) }
 						flash(plot.StandCaps[i], src[2])
-						shopEvent:FireClient(owner, "Notify", src[1] .. " turned your "
-							.. (def.DisplayName or gem.Id) .. " " .. mutationName .. "!")
+						local name=def.DisplayName or gem.Id
+						shopEvent:FireClient(owner,"Notify",mutationName=="Festive" and (name.." is feeling festive!")
+							or (src[1].." turned your "..name.." "..mutationName.."!"))
 						-- no chat message here: only the owner's own notice (it was cluttering chat)
 					end
 				end
@@ -6211,6 +6269,9 @@ task.spawn(function()
 		end
 		do
 			local total = 0
+			-- Shift eight points from Rain during Christmas, preserving the rarer events.
+			local snow=SNOW.Xmas.active() and 44 or 36
+			EVENTS[1][2],EVENTS[2][2]=snow,72-snow
 			for _, e in ipairs(EVENTS) do total += e[2] end
 			local roll = math.random() * total
 			for _, e in ipairs(EVENTS) do
@@ -7597,6 +7658,8 @@ local TITLE_EVENT_CHANCES = { Unbox = 0.01, BloodCrate = 0.03, Prestige = 0.10 }
 
 -- Style = how it's drawn: Plain (uses Color), Gold, Money, Rainbow, Blood, Storm
 local TITLES = {
+	{ Id="Xmas2026", Text="XMAS 2026", Style="Plain", Color="#4BFFA4", How="Redeem XMAS2026 during Christmas 2026", Event=true },
+	{ Id="ChristmasMiracle", Text="Christmas Miracle", Style="Plain", Color="#FFDB6B", How="Unbox the North Star", Event=true },
 	{ Id="Secret",Text="Secret",Style="Secret",Color="#101018",How="Unbox a Secret yourself" },
 	{ Id = "Novice",     Text = "Novice",      Style = "Plain", Color = "#C8C8C8", How = "Start playing",        Playtime = 0 },
 	{ Id = "Apprentice", Text = "Apprentice",  Style = "Plain", Color = "#8FD18F", How = "Play for 1 hour",      Playtime = 3600 },
@@ -8682,7 +8745,10 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 	end
 	if action == "IndexModels" then
 		if not profile[player] or onCooldown("indexModels"..player.UserId, .12) then return nil end
-		return Social.IndexModels(itemId)
+		for tier,r in ipairs(RARITIES) do
+			if r.Page and r.Page==itemId then return Social.IndexModels(tier) end
+		end
+		return nil
 	end
 	local c = cosmetics[player]
 	if not c then
@@ -8767,6 +8833,7 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 		if c.Redeemed[code] then
 			return { ok = false, msg = "You already used that code" }
 		end
+		if code=="XMAS2026" then return SNOW.Xmas.redeem(player) end
 		c.Redeemed[code] = true
 		local got = {}
 		if reward.Cash then
@@ -8885,22 +8952,23 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 		local known = prof.Found or {}
 		for tier, crate in ipairs(RARITIES) do
 			if crate.Golden then continue end
-			found[tier], secrets[tier] = {}, {}
-			bonuses[tier]=Social.IndexBonus(player,tier)
+			local page=crate.Page
+			found[page], secrets[page] = {}, {}
+			bonuses[page]=Social.IndexBonus(player,tier)
 			local snapshot=Social.CrateOdds(player,tier)
 			local rates={items={},secrets={}}
 			for j,v in ipairs(snapshot.gems) do
 				table.insert(j<=#SECRETS_BY_CRATE[tier] and rates.secrets or rates.items,v.chance)
 			end
-			chances[tier]=rates
+			chances[page]=rates
 			for i,id in ipairs(REGULAR_BY_CRATE[tier]) do
-				found[tier][i] = known[id] == true
+				found[page][i] = known[id] == true
 			end
 			for i,id in ipairs(SECRETS_BY_CRATE[tier]) do
-				secrets[tier][i] = known[id] and (GEMS[id].DisplayName or id) or false
+				secrets[page][i] = known[id] and (GEMS[id].DisplayName or id) or false
 			end
-			rewards[tier] = SNOW.gemReward(player, crate.GemReward * COLLECTION_REWARD_MULT)
-			claimed[tier] = (prof.CollectionClaimed or {})[tostring(tier)] == true
+			rewards[page] = SNOW.gemReward(player, crate.GemReward * COLLECTION_REWARD_MULT)
+			claimed[page] = (prof.CollectionClaimed or {})[tostring(tier)] == true
 		end
 		return {ok=true,odds=chances,luck=luckFor(player), found=found, secrets=secrets, rewards=rewards, claimed=claimed, bonuses=bonuses}
 	end
@@ -9241,6 +9309,7 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 			equipItem(player, item)
 			return { ok = true, state = shopState(player), msg = item.Name .. " equipped" }
 		end
+		if item.RewardOnly then return {ok=false,msg="Complete the Christmas collection to unlock this."} end
 		if item.Collector then return {ok=false,msg="Only available from The Collector"} end
 		if item.Prestige and prestigeOf(player) < item.Prestige then
 			return { ok = false, msg = "Unlocks at Prestige " .. item.Prestige }
@@ -9610,6 +9679,7 @@ local function savePlayer(player, leaving)
 				end
 				if (old.Profile.LoginCount or 0)>(data.Profile.LoginCount or 0) then return nil end
 				if (old.Profile.GiftRevision or 0)>(data.Profile.GiftRevision or 0) then return nil end
+				if (old.Profile.XmasRevision or 0)>(data.Profile.XmasRevision or 0) then return nil end
 				-- Reject older snapshots and never change a committed gift's recipient.
 				for id, value in pairs(old.Profile.StoreReceipts or {}) do
 					if data.Profile.StoreReceipts[id] ~= value then return nil end
@@ -9657,6 +9727,106 @@ end
 
 ------------------------------------------------------------------
 Social.SaveFavorite=savePlayer
+-- Christmas 2026. All rewards are queued by the server before the first yield.
+do
+	local x=SNOW.Xmas
+	function x.elfTier(draw)
+		if draw<x.ElfChance then return x.Tier end
+		draw=(draw-x.ElfChance)/(1-x.ElfChance)
+		for _,entry in ipairs(SNOW.WorldPool) do
+			draw-=entry.chance
+			if draw<0 then return entry.id end
+		end
+		return 1
+	end
+	local function persist(player,prof,message)
+		prof.XmasRevision=(prof.XmasRevision or 0)+1
+		if not savePlayer(player) then message..=" (Save pending)" end
+		return {ok=true,msg=message}
+	end
+	function x.redeem(player,adminGrant)
+		local prof=profile[player]
+		local c=cosmetics[player]
+		local gems=getStat(player,"Gems")
+		if not prof or not c or not saveAllowed[player] or not gems then return {ok=false,msg="Data not ready"} end
+		if not adminGrant and not x.active() then return {ok=false,msg="XMAS2026 runs Dec 26 – Jan 3 (Riga time)."} end
+		if prof.XmasClaimed or c.Redeemed.XMAS2026 then return {ok=false,msg="XMAS2026 already claimed."} end
+		local reward=CODES.XMAS2026
+		prof.XmasClaimed=true
+		c.Redeemed.XMAS2026=true
+		gems.Value+=reward.Gems
+		table.insert(prof.PendingCrates,x.Tier)
+		prof.Boosts=prof.Boosts or {}
+		prof.Boosts.XmasLuck=math.max(os.time(),prof.Boosts.XmasLuck or 0)+reward.LuckSeconds
+		titleHooks.unlock(player,"Xmas2026",true)
+		return persist(player,prof,"+500 Gems, Christmas Crate, 15m 2x Luck and XMAS 2026 title!")
+	end
+	function x.claim(player)
+		local prof=profile[player]
+		if not x.active() or not prof or not saveAllowed[player] then return {ok=false,msg="Elf unavailable."} end
+		local now=os.time()
+		local left=(prof.XmasElfReady or 0)-now
+		if left>0 then return {ok=false,msg="Come back in "..formatDuration(left).." for your next gift!"} end
+		local tier=x.elfTier(math.random())
+		prof.XmasElfReady=now+x.Cooldown
+		table.insert(prof.PendingCrates,tier)
+		return persist(player,prof,"The elf gave you a "..RARITIES[tier].Name.." Crate! Next gift in 12 hours.")
+	end
+	function x.reset(player,kind)
+		local prof,c=profile[player],cosmetics[player]
+		if not prof or not c or not saveAllowed[player] then return {ok=false,msg="Data not ready"} end
+		if kind=="code" then
+			prof.XmasClaimed=nil
+			c.Redeemed.XMAS2026=nil
+		elseif kind=="elf" then prof.XmasElfReady=nil
+		else return {ok=false,msg="Unknown reset"} end
+		return persist(player,prof,"Christmas "..kind.." reset for "..player.Name)
+	end
+end
+
+do
+	local x=SNOW.Xmas
+	local island=world.Island
+	local grass,material=island.Color,island.Material
+	local folder
+	function x.paint()
+		local active=x.active()
+		island.Material=active and Enum.Material.Snow or material
+		island.Color=active and Color3.fromRGB(217,235,246) or grass
+	end
+	function x.sync()
+		local active=x.active()
+		if active==(folder~=nil) then return end
+		workspace:SetAttribute("Christmas2026",active)
+		if not SNOW.HN.Active and not SNOW.Grave.Active then x.paint() end
+		if not active then folder:Destroy() folder=nil return end
+		folder=Instance.new("Folder")
+		folder.Name="Christmas2026"
+		local elf=require(script.Parent.GemModels).ChristmasScene(folder)
+		addLabel(elf,"HOLLY THE ELF\nFree crate every 12h",205,48,4.6).TextColor3=Color3.fromRGB(118,255,177)
+		local prompt=makePrompt(elf,"Claim gift",.35)
+		prompt.ObjectText="Holly the Elf"
+		prompt.Triggered:Connect(function(player)
+			local root=getRoot(player)
+			if not root or not elf:IsDescendantOf(world) or (root.Position-elf.Position).Magnitude>12 then return end
+			if onCooldown("elf"..player.UserId,1) then return end
+			local result=x.claim(player)
+			if player.Parent then notify(player,result.msg) end
+		end)
+		folder.Parent=world
+	end
+	task.spawn(function()
+		local nextTick=os.time()+60
+		while world.Parent do
+			x.sync()
+			if os.time()>=nextTick then
+				nextTick=os.time()+60
+				if x.active() then mutateStandGems("Festive",x.StandChance) end
+			end
+			task.wait(5)
+		end
+	end)
+end
 Social.SpawnCollector=require(script.Parent:WaitForChild("CollectorService")).start({
 	bonusDrop=SNOW.CollectorDrop,world=world,tiers=RARITIES,shop=SHOP_BY_ID,profile=profile,cosmetics=cosmetics,plots=plotOf,ready=saveAllowed,
 	root=getRoot,stat=getStat,carry=carrying,benchUnlocked=benchUnlocked,duration=unboxTime,update=updateBench,
@@ -10105,7 +10275,7 @@ task.spawn(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			local prof = profile[player]
 			if prof then
-				for _, key in ipairs({ "Luck", "Speed", "Clover", "RLuck", "RSpeed", "RMutation" }) do
+				for _, key in ipairs({ "Luck", "Speed", "Clover", "RLuck", "RSpeed", "RMutation", "XmasLuck" }) do
 					local ends = prof.Boosts and prof.Boosts[key] or 0
 					local left = ends - now
 					local value = left > 0 and math.floor(workspace:GetServerTimeNow() + left) or nil
@@ -10283,7 +10453,7 @@ do
 	})
 end
 
-local ADMIN_HELP = "/milestone on|N|off, /starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
+local ADMIN_HELP = "/christmas on|off|auto, /xmasgift, /resetelf, /resetxmas, /xmaslights, /milestone on|N|off, /starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
 
 do
 	local messaging = game:GetService("MessagingService")
@@ -10305,7 +10475,10 @@ do
 		if typeof(packet) ~= "table" or type(packet.id) ~= "string" or seen[packet.id] then return end
 		seen[packet.id] = true
 		task.delay(180, function() seen[packet.id] = nil end)
-		if packet.milestone then
+		if packet.christmas=="on" or packet.christmas=="off" or packet.christmas=="auto" then
+			SNOW.Xmas.Mode=packet.christmas
+			SNOW.Xmas.sync()
+		elseif packet.milestone then
 			Social.MilestoneCommand("global",packet.milestone)
 		elseif packet.discovery then
 			local d=packet.discovery
@@ -10412,6 +10585,16 @@ do
 	Players.PlayerRemoving:Connect(function(p) selections[p]=nil end)
 	service.OnServerInvoke=function(admin,action,input,token,requestId)
 		if not isAdmin(admin) then return reply(false,"Admin only") end
+		if action=="Christmas" then
+			if input=="status" then
+				return reply(true,"Christmas: "..SNOW.Xmas.Mode.." • "..(SNOW.Xmas.active() and "active" or "inactive").." • Dec 26 – Jan 3 Riga")
+			end
+			if (token~="server" and token~="global") or (input~="on" and input~="off" and input~="auto") then
+				return reply(false,"Invalid Christmas setting.")
+			end
+			local ok=Social.Distribute({christmas=input},token=="global")
+			return reply(ok,ok and ("Christmas "..input.." • "..token) or "Changed locally. Global broadcast failed.")
+		end
 		if action=="Milestone" then
 			if (token~="server" and token~="global") or not Social.ValidMilestone(input) then
 				return reply(false,"Invalid milestone request.")
@@ -10512,6 +10695,12 @@ end
 
 local function runAdminCommand(admin, message)
 	if not isAdmin(admin) then return end
+	local mode=message:lower():match("^/christmas%s+(%a+)%s*$")
+	if mode=="on" or mode=="off" or mode=="auto" then
+		Social.Distribute({christmas=mode},false)
+		notify(admin,"Christmas "..mode.." on this server")
+		return
+	end
 	if message:lower():match("^/milestone%s") or message:lower()=="/milestone" then
 		local value=message:lower():match("^/milestone%s+([^%s]+)%s*$") or ""
 		local messageText=Social.MilestoneCommand(admin,value)
@@ -10541,7 +10730,17 @@ local function runAdminCommand(admin, message)
 	if not prof then return end
 	local result
 
-	if command=="/starterpack" then
+	if command=="/xmasgift" or command=="/resetxmas" or command=="/resetelf" then
+		local res=command=="/xmasgift" and SNOW.Xmas.redeem(player,true)
+			or SNOW.Xmas.reset(player,command=="/resetelf" and "elf" or "code")
+		notify(admin,res.msg)
+		if res.ok and player~=admin and command=="/xmasgift" then notify(player,res.msg) end
+		return
+	elseif command=="/xmaslights" then
+		if not saveAllowed[player] or not cosmetics[player] then return end
+		cosmetics[player].Owned.Lamp_Candy=true
+		result=savePlayer(player) and "Candy Cane Lights unlocked" or "Candy Cane Lights unlocked (save pending)"
+	elseif command=="/starterpack" then
 		local gift=Social.ParseGift("/starterpack")
 		local ok,reason=Social.ApplyGift(player,prof,gift,true)
 		if not ok or reason then notify(admin,reason) return end
@@ -10758,7 +10957,7 @@ local function runAdminCommand(admin, message)
 			result = "Unknown title. Try /title GOAT"
 		end
 	elseif command == "/boost" then
-		local ids = { luck = "Luck", speed = "Speed", lucky = "Clover", clover = "Clover", mutation="RMutation" }
+		local ids = { luck = "Luck", speed = "Speed", lucky = "Clover", clover = "Clover", mutation="RMutation", xmas="XmasLuck" }
 		local key = ids[string.lower(args[2] or "")]
 		local minutes = tonumber(args[3]) or 10
 		if key then
@@ -10812,7 +11011,7 @@ task.spawn(function()
 	local TextChatService = game:GetService("TextChatService")
 	local folder = TextChatService:WaitForChild("TextChatCommands", 15)
 	if folder then
-		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid", "lbrefresh" }) do
+		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid", "lbrefresh", "christmas", "xmasgift", "resetxmas", "resetelf", "xmaslights" }) do
 			local cmd = Instance.new("TextChatCommand")
 			cmd.Name = "Admin_" .. name
 			cmd.PrimaryAlias = "/" .. name

@@ -51,7 +51,16 @@ function Decor.head(parent,cf,id,color,tints)
 		return
 	end
 	trim(CF(0,-.98,0),V(1.26,.24,1.26))
-	if id=="Lamp_Skull" then
+	if id=="Lamp_Candy" then
+		for i=0,6 do
+			block("Peppermint",CF(0,-.7+i*.36,0),V(.5,.37,.5),M.SmoothPlastic,i%2==0 and hex("E72B43") or hex("FFFBEC"))
+		end
+		for i=1,6 do
+			local a=i*math.pi/6
+			block("Hook",CF(.62-.62*math.cos(a),1.46+.62*math.sin(a),0)*CFrame.Angles(0,0,-a),V(.5,.47,.5),M.SmoothPlastic,i%2==0 and hex("E72B43") or hex("FFFBEC"))
+		end
+		block("Light",CF(1.24,.92,0),V(.78,.78,.78)).Shape=Enum.PartType.Ball
+	elseif id=="Lamp_Skull" then
 		block("Glass skull",CF(0,.44,0),V(2.65,2.1,1.96),M.Glass).Transparency=.27
 		block("Glow",CF(0,.44,0),V(2.36,1.86,1.7))
 		block("Crown",CF(0,1.5,0),V(1.95,.32,1.5),M.Glass)

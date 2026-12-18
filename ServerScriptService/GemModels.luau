@@ -241,6 +241,57 @@ local METAL = with(T, { Reflectance = 0.35 })
 
 local MODELS = {}
 
+-- Keepsakes remain renderable after the seasonal map is gone.
+MODELS.CandyCane=function(b)
+	for i=0,5 do
+		b:part("Block",V(.19,.17,.19),CF(-.2,-.48+i*.16,0),i%2==0 and WHITE or rgb(228,24,57),M.SmoothPlastic)
+	end
+	for i=1,7 do
+		local a=i*math.pi/7
+		b:part("Block",V(.19,.16,.19),CF(.04-.24*math.cos(a),.32+.24*math.sin(a),0)*ANG(0,0,-a),i%2==1 and WHITE or rgb(228,24,57),M.SmoothPlastic)
+	end
+end
+MODELS.Snowflake=function(b,c)
+	for i=1,6 do
+		local arm=ANG(0,0,i*math.pi/3)
+		b:part("Block",V(.075,.57,.11),arm*CF(0,.27,0),c,M.Ice)
+		for _,s in ipairs({-1,1}) do
+			b:part("Block",V(.05,.2,.08),arm*CF(.065*s,.39,0)*ANG(0,0,-s*.75),WHITE,M.Neon)
+		end
+	end
+	b:part("Ball",V(.26,.26,.26),CF(),c,M.Neon)
+end
+MODELS.ChristmasOrnament=function(b,c)
+	b:part("Ball",V(.92,.92,.92),CF(),c,M.Metal)
+	b:part("Cylinder",V(.095,.94,.94),ANG(0,0,DEG(90)),rgb(255,209,71),M.Metal)
+	b:part("Block",V(.24,.17,.24),CF(0,.48,0),rgb(255,204,61),M.Metal)
+	b:ring(CF(0,.64,0),.1,.035,8,WHITE,M.Metal)
+end
+MODELS.GingerbreadMan=function(b,c)
+	b:part("Ball",V(.52,.52,.52),CF(0,.34,0),c,M.SmoothPlastic)
+	b:part("Block",V(.4,.51,.22),CF(0,-.08,0),c,M.SmoothPlastic)
+	for _,s in ipairs({-1,1}) do
+		b:part("Block",V(.43,.18,.2),CF(.31*s,.04,0)*ANG(0,0,.29*s),c,M.SmoothPlastic)
+		b:part("Block",V(.2,.41,.22),CF(.18*s,-.41,0)*ANG(0,0,.43*s),c,M.SmoothPlastic)
+		b:part("Ball",V(.075,.075,.075),CF(.095*s,.38,-.24),WHITE,M.SmoothPlastic)
+		b:part("Ball",V(.09,.09,.09),CF(0,-.08+.1*s,-.12),s==1 and rgb(255,40,52) or rgb(36,221,110),M.Neon)
+	end
+	b:part("Block",V(.14,.035,.04),CF(0,.26,-.25),WHITE,M.SmoothPlastic)
+end
+MODELS.SantasHat=function(b,c)
+	b:part("Cylinder",V(.22,1,1),CF(0,-.32,0)*ANG(0,0,DEG(90)),WHITE,M.Snow)
+	for i=0,4 do
+		local w=.87-i*.14
+		b:part("Cylinder",V(.19,w,w),CF(.022*i*i,-.19+.14*i,0)*ANG(0,0,DEG(90-11*i)),c,M.Fabric)
+	end
+	b:part("Ball",V(.28,.28,.28),CF(.52,.33,0),WHITE,M.Snow)
+end
+MODELS.NorthStar=function(b,c)
+	b:star(ANG(0,0,DEG(45)),4,.34,.175,.1,WHITE,M.Neon)
+	b:star(CF(0,0,-.06),4,.57,.2,.12,c,M.Metal)
+	b:part("Ball",V(.25,.25,.25),CF(0,0,-.15),WHITE,M.Neon)
+end
+
 -- COMMON CRATE ------------------------------------------------------
 MODELS.Dirt = function(b, c)
 	b:chunk(CF(0, -0.1, 0), V(0.95, 0.55, 0.85), c, M.Ground, 3, T)
@@ -1371,6 +1422,17 @@ function B:braces(color, mat)
 end
 
 local CRATES = {}
+CRATES.Christmas=function(b)
+	local gold=rgb(255,209,65)
+	b:part("Block",V(1,1,1),CF(),rgb(196,24,56),M.SmoothPlastic)
+	b:part("Block",V(1.05,.2,1.05),CF(0,.41,0),rgb(14,138,84),M.SmoothPlastic)
+	for i=0,1 do
+		b:part("Block",V(.17,1.04,1.07),ANG(0,i*math.pi/2,0),gold,M.Metal)
+		local s=i*2-1
+		b:part("Egg",V(.44,.19,.23),CF(s*.21,.65,0)*ANG(0,0,s*.45),gold,M.Metal)
+	end
+	b:part("Ball",V(.23,.23,.23),CF(0,.61,0),gold,M.Metal)
+end
 
 CRATES.Common = function(b, r)
 	b:crateBox(WOOD, M.WoodPlanks, rgb(105, 70, 40))
@@ -1740,4 +1802,95 @@ function GemModels.Apply(root, id, scale)
 	return true
 end
 
+-- Lightweight anchored scenery. Only the elf's torso hosts a prompt.
+function GemModels.ChristmasScene(folder)
+	local red,green,gold=rgb(217,28,57),rgb(18,144,91),rgb(255,204,67)
+	local dark,skin=rgb(45,34,41),rgb(255,200,138)
+	local function part(name,cf,size,color,material,shape)
+		local p=Instance.new("Part")
+		p.Name=name
+		p.Anchored=true
+		p.CanCollide=false
+		p.CanTouch=false
+		p.CanQuery=false
+		p.CastShadow=false
+		p.CFrame=cf
+		p.Size=size
+		p.Material=material or M.SmoothPlastic
+		p.Color=color
+		if shape then p.Shape=shape end
+		p.Parent=folder
+		return p
+	end
+	local function present(cf,s,color)
+		local center=cf*CF(0,s*.5,0)
+		part("Present",center,V(s,s,s),color)
+		part("Lid",center*CF(0,s*.4,0),V(s*1.05,s*.2,s*1.05),color:Lerp(WHITE,.16))
+		for i=0,1 do
+			part("Ribbon",center*ANG(0,i*math.pi/2,0),V(.16,1.03,1.07)*s,gold,M.Metal)
+		end
+	end
+	local function cane(cf)
+		for i=0,7 do
+			part("Peppermint",cf*CF(0,.55+i*1.1,0),V(1.12,1.1,1.1),i%2==0 and red or WHITE)
+		end
+		for i=1,8 do
+			local a=i*math.pi/8
+			part("Candy arch",cf*CF(1.75-1.75*math.cos(a),8.65+1.75*math.sin(a),0)*ANG(0,0,-a),
+				V(1.12,.96,1.1),i%2==1 and red or WHITE)
+		end
+		part("Candy tip",cf*CF(3.5,7.88,0),V(1.12,1,1.1),red)
+	end
+	local function tree(cf)
+		part("Trunk",cf*CF(0,1,0),V(1.4,2,1.4),rgb(113,64,43),M.Wood)
+		for i=0,3 do
+			local w=7.6-1.55*i
+			local base=cf*CF(0,2.4+i*2,0)*ANG(0,i*.44,0)
+			part("Fir",base,V(w,2.5,w),i%2==0 and rgb(12,101,72) or green)
+			part("Snow",base*CF(0,1.25,0),V(w+.12,.35,w+.12),WHITE,M.Snow)
+			for j=0,3 do
+				part("Bauble",base*ANG(0,j*math.pi/2,0)*CF(w*.25,0,-w*.5),V(.66,.66,.66),
+					({red,gold,rgb(92,181,255),WHITE})[(j+i)%4+1],M.Neon,Enum.PartType.Ball)
+			end
+		end
+		for i=0,1 do part("Star",cf*CF(0,10.5,0)*ANG(0,0,DEG(45*i)),V(1.6,1.6,.32),gold,M.Neon) end
+	end
+	-- The paths sit at multiples of 60 degrees. Keep the lanes clear.
+	for i=0,5 do
+		local cf=ANG(0,DEG(30+i*60),0)*CF(0,0,-54)
+		cane(cf)
+		present(cf*CF(-2.2,0,0)*ANG(0,.3,0),2.6,i%2==0 and green or red)
+		present(cf*CF(.5,0,1.6),1.75,rgb(57,115,214))
+		tree(cf*CF(0,0,-38))
+	end
+	-- Face spawn from the plaza, just in front of Codes.
+	local base=CF(0,.4,16)
+	present(base*CF(-3.2,0,0)*ANG(0,.28,0),2.3,red)
+	present(base*CF(3,0,.2)*ANG(0,-.38,0),1.9,green)
+	local function body(name,x,y,z,w,h,d,color,angle)
+		return part(name,base*CF(x,y,z)*ANG(0,0,DEG(angle or 0)),V(w,h,d),color)
+	end
+	local torso=body("Holly",0,2.8,0,2,2,1,green)
+	for _,s in ipairs({-1,1}) do
+		body("Leg",s*.5,1.1,0,.89,1.55,.9,red)
+		body("Sock",s*.5,.92,0,.91,.32,.92,WHITE)
+		body("Boot",s*.5,.33,-.18,.98,.66,1.34,dark)
+		body("Sleeve",s*1.48,2.98,0,.88,1.48,.96,green,s*12)
+		body("Cuff",s*1.65,2.27,0,.94,.3,1,WHITE,s*12)
+		body("Mitten",s*1.72,1.98,0,.8,.54,.88,red,s*12)
+		body("Ear",s*1.08,4.55,0,.51,.32,.37,skin,s*35)
+		body("Eye",s*.38,4.54,-.54,.12,.23,.06,dark)
+		body("Cheek",s*.62,4.32,-.54,.22,.11,.06,rgb(246,128,106))
+	end
+	body("Belt",0,2.34,0,2.06,.36,1.05,dark)
+	body("Buckle",0,2.34,-.55,.55,.44,.1,gold)
+	body("Scarf",0,3.8,0,2.11,.34,1.12,red)
+	body("Head",0,4.54,0,1.94,1.28,1.06,skin)
+	body("Smile",0,4.2,-.55,.4,.065,.06,dark)
+	for _,s in ipairs({-1,1}) do body("Smile",s*.24,4.25,-.55,.14,.065,.06,dark,s*42) end
+	body("Brim",0,5.13,0,2.22,.36,1.3,WHITE)
+	for i=0,3 do body("Cap",i*i*.06,5.45+i*.31,0,1.85-.39*i,.43,1.16-.17*i,green,-i*12) end
+	part("Bell",base*CF(.98,6.36,0),V(.53,.53,.53),gold,M.Metal,Enum.PartType.Ball)
+	return torso
+end
 return GemModels

@@ -386,7 +386,7 @@ renderGrid = function()
 	end
 
 	for order, item in ipairs(shopCatalog.Items) do
-		if item.Slot == currentSlot and (not item.Collector or shopState.Owned[item.Id]) then
+		if item.Slot == currentSlot and (not (item.Collector or item.RewardOnly) or shopState.Owned[item.Id]) then
 			local owned = shopState.Owned[item.Id] == true
 			local equipped = shopState.Equipped[item.Slot] == item.Id
 			local prestigeLocked = item.Prestige ~= nil and not owned and (shopState.Prestige or 0) < item.Prestige
@@ -2622,7 +2622,7 @@ do
 	M.card(empty,Color3.fromHex("6B8CFF")) M.fit(empty,18)
 	empty.Text="Your backpack is empty.\nPick up a gem from a stand with R. Extra gems arrive here when your stands fill up.\nHold a gem and press E at an empty stand to place it."
 
-	local MUT_COLORS = { Golden = "#FFC83C", Shiny = "#F4FBFF", Bloody = "#E0202C", Frozen = "#9FDCFF", Lucky = "#72E872", Rainbow = "#FF78C8", Scorched = "#FF8C2A", Zombified = "#7CDC5A", Wet = "#5A96E6" }
+	local MUT_COLORS = { Festive="#4BFFA4", Golden = "#FFC83C", Shiny = "#F4FBFF", Bloody = "#E0202C", Frozen = "#9FDCFF", Lucky = "#72E872", Rainbow = "#FF78C8", Scorched = "#FF8C2A", Zombified = "#7CDC5A", Wet = "#5A96E6" }
 
 	local render
 	local sortBy, descending, lastBag = "Index", false, nil

@@ -334,7 +334,7 @@ button(gems, "+1,000", nil, function() run("/gems 1000") end)
 button(gems, "+10,000", nil, function() run("/gems 10000") end)
 
 -- Crates
-local CRATE_TIERS = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Ancient", "Divine", "Blood Moon", "Snow", "High Noon" }
+local CRATE_TIERS = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Ancient", "Divine", "Blood Moon", "Snow", "High Noon", "Christmas" }
 local crates = section(1,"Crates   /   Workbench → Stash → Queue",4)
 for _, tier in ipairs(CRATE_TIERS) do
 	button(crates, tier, Color3.fromRGB(110, 80, 50), function() run("/crate " .. tier) end)
@@ -342,7 +342,7 @@ end
 button(crates,"Collector’s Cache",Color3.fromRGB(105,67,140),function() run("/crate 13") end)
 
 
-local drops = section(1,"Drop in the plaza   •   This server",3,"Events")
+local drops = section(1,"Drop in the plaza   •   This server",4,"Events")
 for _, tier in ipairs(CRATE_TIERS) do
 	button(drops, tier, Color3.fromRGB(150, 100, 40), function() run("/dropcrate " .. tier, true) end)
 end
@@ -499,10 +499,10 @@ button(mod, "Wipe userId", Color3.fromRGB(120, 20, 30), function()
 end)
 
 -- Gem with mutations
-local gem = section(2,"Gem & mutations",3)
+local gem = section(2,"Gem & mutations",4)
 local gemBox = box(gem, "gem name")
 local picked = {}
-local MUTATIONS = { "Rainbow", "Golden", "Shiny", "Bloody", "Frozen", "Lucky", "Scorched", "Wet", "Zombified" }
+local MUTATIONS = { "Rainbow", "Golden", "Shiny", "Bloody", "Frozen", "Lucky", "Scorched", "Wet", "Zombified", "Festive" }
 local mutButtons = {}
 local function paint(m)
 	mutButtons[m].BackgroundColor3 = picked[m] and Color3.fromRGB(180, 130, 40) or Color3.fromRGB(70, 70, 80)
@@ -550,6 +550,52 @@ button(boosts, "Speed 10m", Color3.fromRGB(60, 120, 200), function() run("/boost
 button(boosts, "Lucky 30m", Color3.fromRGB(130, 170, 50), function() run("/boost lucky 30") end)
 button(boosts, "Luck 60m", Color3.fromRGB(60, 150, 70), function() run("/boost luck 60") end)
 button(boosts, "Speed 60m", Color3.fromRGB(60, 120, 200), function() run("/boost speed 60") end)
+
+do
+	local controls=section(2,"Christmas 2026   •   Map, elf, drops & Festive",2,"Events")
+	local global=false
+	local mode
+	mode=button(controls,"This server",Violet,function()
+		global=not global
+		mode.Text=global and "Global" or "This server"
+		mode.BackgroundColor3=global and RED or Violet
+	end)
+	local function change(value)
+		if busy or shade.Visible then return end
+		local scope=global and "global" or "server"
+		local function submit()
+			busy=true
+			local res=invoke("Christmas",value,scope)
+			busy=false
+			cancel()
+			report(res.msg,res.ok)
+		end
+		if value=="status" or (not global and value~="on") then submit() return end
+		prompt.Text="Christmas 2026 • "..value
+		summary.Text=(global and "All running servers" or "This server").." until Auto or restart.\nRewards are real. Auto follows Dec 26 – Jan 3."
+		sendButton.Text="Confirm"
+		confirm=submit
+		shade.Visible=true
+	end
+	button(controls,"Turn on",GREEN,function() change("on") end)
+	button(controls,"Turn off",RED,function() change("off") end)
+	button(controls,"Auto",Violet,function() change("auto") end)
+	button(controls,"Local status",Violet,function() change("status") end)
+	button(controls,"Snowstorm",Violet,function() run(global and "/globalevent Snowstorm" or "/snowstorm",true) end)
+	local gifts=section(2,"Christmas 2026   •   Selected local player",2,"Gifts")
+	local function give(command)
+		if recipient or not target or not target.Parent then report("Select a local player with the arrows.",false) return end
+		run(command)
+	end
+	button(gifts,"XMAS2026",GREEN,function() give("/xmasgift") end)
+	button(gifts,"Reset code",RED,function() give("/resetxmas") end)
+	button(gifts,"Reset elf",RED,function() give("/resetelf") end)
+	button(gifts,"Candy lights",GREEN,function() give("/xmaslights") end)
+	button(gifts,"Xmas title",Violet,function() give("/title Xmas2026") end)
+	button(gifts,"Miracle title",Violet,function() give("/title ChristmasMiracle") end)
+	button(gifts,"2x Luck 15m",GREEN,function() give("/boost xmas 15") end)
+	button(gifts,"North Star",Violet,function() give("/gem NorthStar") end)
+end
 
 do
 	local controls=section(1,"Milestone test   •   Global requires 3+ players",2,"Events")
