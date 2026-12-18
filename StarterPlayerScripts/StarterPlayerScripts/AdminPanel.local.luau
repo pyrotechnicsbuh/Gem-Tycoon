@@ -582,7 +582,7 @@ do
 	button(controls,"Auto",Violet,function() change("auto") end)
 	button(controls,"Local status",Violet,function() change("status") end)
 	button(controls,"Snowstorm",Violet,function() run(global and "/globalevent Snowstorm" or "/snowstorm",true) end)
-	local gifts=section(2,"Christmas 2026   •   Selected local player",2,"Gifts")
+	local gifts=section(2,"Christmas 2026   •   Selected local player",3,"Gifts")
 	local function give(command)
 		if recipient or not target or not target.Parent then report("Select a local player with the arrows.",false) return end
 		run(command)
@@ -595,6 +595,7 @@ do
 	button(gifts,"Miracle title",Violet,function() give("/title ChristmasMiracle") end)
 	button(gifts,"2x Luck 15m",GREEN,function() give("/boost xmas 15") end)
 	button(gifts,"North Star",Violet,function() give("/gem NorthStar") end)
+	button(gifts,"Nice List?",Violet,function() give("/nicelist") end)
 end
 
 do

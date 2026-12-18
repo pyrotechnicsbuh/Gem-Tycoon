@@ -275,7 +275,7 @@ categoryList.AutomaticCanvasSize = Enum.AutomaticSize.Y
 categoryList.CanvasSize = UDim2.new()
 categoryList.BackgroundTransparency = 1
 categoryList.Position = UDim2.fromOffset(12, 60)
-categoryList.Size = UDim2.new(0, 170, 1, -110)
+categoryList.Size = UDim2.new(0, 146, 1, -110)
 categoryList.Parent = shopPage
 local catLayout = Instance.new("UIListLayout")
 catLayout.Padding = UDim.new(0, 5)
@@ -285,8 +285,8 @@ catLayout.Parent = categoryList
 local grid = Instance.new("ScrollingFrame")
 grid.BackgroundColor3 = Color3.fromRGB(35, 32, 42)
 grid.BorderSizePixel = 0
-grid.Position = UDim2.fromOffset(194, 60)
-grid.Size = UDim2.new(1, -206, 1, -110)
+grid.Position = UDim2.fromOffset(170, 104)
+grid.Size = UDim2.new(1, -182, 1, -154)
 grid.ScrollBarThickness = 6
 grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 grid.CanvasSize = UDim2.new()
@@ -313,6 +313,7 @@ status.Font = Enum.Font.GothamBold
 status.TextSize = 18
 status.TextColor3 = GOLD
 status.Text = ""
+M.fit(status,18)
 status.Parent = shopPage
 
 local function priceText(item)
@@ -355,25 +356,75 @@ local function shopAction(action, itemId)
 	return result.ok
 end
 
+do
+local selectedFilter="All"
+local filters={}
+local function choose(slot,filter)
+	currentSlot=slot
+	selectedFilter=filter
+	grid.CanvasPosition=Vector2.zero
+	status.Text=""
+	renderGrid()
+end
+local choices={"All","Cash","Gems","Owned","Unlocked"}
+local bar=Instance.new("Frame")
+bar.Name="ShopFilters"
+bar.BackgroundTransparency=1
+bar.Position=UDim2.fromOffset(170,60)
+bar.Size=UDim2.new(1,-176,0,36)
+bar.Parent=shopPage
+for i,key in ipairs(choices) do
+	local b=Instance.new("TextButton")
+	b.Name=key.."Filter"
+	b.Text=key
+	b.Position=UDim2.fromScale((i-1)/#choices,0)
+	b.Size=UDim2.new(1/#choices,-6,1,0)
+	b.Font=Enum.Font.GothamBold
+	b.BorderSizePixel=0
+	M.fit(b,15)
+	corner(b,9)
+	b.Parent=bar
+	filters[key]=b
+	b.Activated:Connect(function() choose(currentSlot,key) end)
+end
+local empty=Instance.new("TextButton")
+empty.Name="ClearFilter"
+empty.Text="No matches. Show all"
+empty.Position=UDim2.fromOffset(180,116)
+empty.Size=UDim2.new(1,-202,0,44)
+empty.BackgroundColor3=Color3.fromHex("383047")
+empty.TextColor3=GOLD
+empty.Font=Enum.Font.GothamBold
+empty.Visible=false
+M.fit(empty,16)
+corner(empty,8)
+empty.Parent=shopPage
+empty.Activated:Connect(function() choose(currentSlot,"All") end)
 for i, slot in ipairs(shopCatalog.Slots) do
 	local button = Instance.new("TextButton")
-	button.Size = UDim2.new(1, -6, 0, 48)
+	button.Name=slot.Id
+	button.Size = UDim2.new(1, -6, 0, 40)
 	button.LayoutOrder = i
 	button.BackgroundColor3 = Color3.fromRGB(45, 42, 55)
 	button.Text = slot.Name
 	button.TextColor3 = Color3.new(1, 1, 1)
 	button.Font = Enum.Font.GothamBold
-	button.TextSize = 18
+	M.fit(button,16)
 	button.Parent = categoryList
 	corner(button, 8)
 	categoryButtons[slot.Id] = button
-	button.MouseButton1Click:Connect(function()
-		currentSlot = slot.Id
-		renderGrid()
+	button.Activated:Connect(function()
+		choose(slot.Id,selectedFilter)
 	end)
 end
 
 renderGrid = function()
+	for key,b in pairs(filters) do
+		local active=key==selectedFilter
+		b.BackgroundColor3=active and GOLD or Color3.fromHex("342F42")
+		b.TextColor3=active and DARK or Color3.fromHex("EFE9FF")
+	end
+	empty.Visible=true
 	for slotId, button in pairs(categoryButtons) do
 		local on = slotId == currentSlot
 		button.BackgroundColor3 = on and GOLD or Color3.fromRGB(45, 42, 55)
@@ -395,8 +446,13 @@ renderGrid = function()
 			local eventRunning = item.Event ~= nil and workspace:GetAttribute(EVENT_ATTR[item.Event] or "BloodMoonEndsAt") ~= nil
 			local eventLocked = item.Event ~= nil and not owned and not eventRunning
 			local eventColor = EVENT_COLOR[item.Event] or Color3.fromRGB(230, 40, 40)
+			if selectedFilter=="Owned" and not owned then continue end
+			if selectedFilter=="Unlocked" and (eventLocked or prestigeLocked) then continue end
+			if (selectedFilter=="Cash" or selectedFilter=="Gems") and (item.Price==0 or item.Currency~=selectedFilter) then continue end
+			empty.Visible=false
 
 			local card = Instance.new("Frame")
+			card.Name=item.Id
 			card.LayoutOrder = order
 			card.BackgroundColor3 = Color3.fromRGB(28, 26, 34)
 			card.Parent = grid
@@ -405,8 +461,6 @@ renderGrid = function()
 				stroke(card, GOLD, 2)
 			elseif item.Event then
 				stroke(card, eventColor, 2)
-			elseif item.Luxury then
-				stroke(card, GOLD, 1)
 			end
 
 			local swatch = Instance.new("TextLabel")
@@ -421,7 +475,7 @@ renderGrid = function()
 			swatch.TextSize = 16
 			swatch.Parent = card
 			corner(swatch, 8)
-			if item.Slot=="LampStyle" or item.Slot=="PathStyle" then
+			if item.Slot=="LampStyle" or item.Slot=="PathStyle" or item.Id=="Carpet_Stars" or item.Id=="Tower_Beacon" then
 				local tint=Color3.fromRGB(255,200,120)
 				for _,choice in ipairs(shopCatalog.Items) do
 					if choice.Id==shopState.Equipped.LanternColor then
@@ -430,6 +484,16 @@ renderGrid = function()
 					end
 				end
 				require(game.ReplicatedStorage:WaitForChild("BaseDecor")).preview(swatch,item,tint)
+			elseif item.Accent then
+				local g=Instance.new("UIGradient")
+				local first,second=swatch.BackgroundColor3,Color3.fromHex(item.Accent)
+				g.Color=ColorSequence.new({
+					ColorSequenceKeypoint.new(0,first),ColorSequenceKeypoint.new(.495,first),
+					ColorSequenceKeypoint.new(.505,second),ColorSequenceKeypoint.new(1,second),
+				})
+				g.Rotation=25
+				swatch.BackgroundColor3=Color3.new(1,1,1)
+				g.Parent=swatch
 			elseif item.Material and not item.Animated then
 				local col=swatch.BackgroundColor3
 				swatch.BackgroundColor3=Color3.fromHex("201B2B")
@@ -450,12 +514,12 @@ renderGrid = function()
 				swatch.BackgroundColor3 = Color3.new(1, 1, 1)
 				g.Parent = swatch
 			end
-			if item.Event or item.Luxury then
+			if item.Event then
 				local tag = Instance.new("TextLabel")
 				tag.Position = UDim2.fromOffset(4, 4)
-				tag.Size = UDim2.fromOffset(84, 18)
-				tag.BackgroundColor3 = item.Event and eventColor or GOLD
-				tag.Text = item.Event and string.upper(item.Event) or "LUXURY"
+				tag.Size = UDim2.new(.5,-6,0,18)
+				tag.BackgroundColor3 = eventColor
+				tag.Text = string.upper(item.Event)
 				tag.TextColor3 = DARK
 				tag.Font = Enum.Font.GothamBlack
 				tag.TextScaled = true
@@ -482,7 +546,8 @@ renderGrid = function()
 			price.BackgroundTransparency = 1
 			price.Text = owned and "Owned" or (prestigeLocked and ("Unlocks at Prestige " .. item.Prestige))
 				or (eventLocked and (item.Event .. " only")) or priceText(item)
-			price.TextColor3 = owned and Color3.fromRGB(170, 170, 170) or Color3.fromRGB(150, 230, 150)
+			price.TextColor3 = owned and Color3.fromHex("C5BFD3") or (prestigeLocked or eventLocked) and GOLD
+				or item.Currency=="Gems" and Color3.fromHex("70E6FF") or Color3.fromHex("96E696")
 			price.Font = Enum.Font.Gotham
 			price.TextSize = 15
 			M.fit(price,15)
@@ -522,6 +587,7 @@ renderGrid = function()
 	end
 end
 
+end
 tabButtons["Shop"].MouseButton1Click:Connect(function()
 	refreshShopState()
 	renderGrid()
@@ -3386,7 +3452,7 @@ do
 			end
 			if name=="Shop" then
 				local logicalWidth=compact and math.min(1250,(view.X-22)/factor)/ratio or view.X*.92
-				local columns=math.clamp(math.floor((logicalWidth-226)/145),1,5)
+				local columns=math.clamp(math.floor((logicalWidth-202)/140),2,5)
 				gridLayout.CellSize=UDim2.new(1/columns,-10,0,188)
 			end
 			inner.Scale=ratio

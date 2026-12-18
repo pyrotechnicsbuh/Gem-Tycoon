@@ -2,6 +2,9 @@
 
 ## 2026-12-18
 
+- Added ten Base Shop cosmetics, category and currency filters, Owned and Unlocked views, and an empty-state reset. Removed Luxury badges and borders.
+- Added one Christmas Present for the first successful Rare-or-better gem gift during Christmas, a private Nice List message and an admin status check.
+
 - Renamed the Christmas crate to Christmas Present. Saved crates still use tier 15.
 - Moved the six crystal clusters 12 studs farther out to clear the Collector's cart.
 

@@ -408,6 +408,17 @@ local function rgb(r, g, b)
 end
 
 local SHOP_ITEMS = {
+	-- Two-tone finishes and crafted scenery. Keep seasonal and reward items separate.
+	{ Id="Wall_Dusk", Slot="WallColor", Name="Dusk Horizon", Color=rgb(66,45,104), Accent=rgb(230,107,117), Price=8500000, Currency="Cash" },
+	{ Id="WallMat_Shipyard", Slot="WallMaterial", Name="Shipyard Steel", Material="DiamondPlate", Price=450, Currency="Gems" },
+	{ Id="Floor_Caldera", Slot="FloorMaterial", Name="Caldera", Material="CrackedLava", Color=rgb(104,48,41), Price=18000000, Currency="Cash" },
+	{ Id="Trim_Kintsugi", Slot="TrimColor", Name="Ink & Gold", Material="Metal", Color=rgb(32,32,55), Accent=rgb(255,195,74), Price=65000000, Currency="Cash" },
+	{ Id="Carpet_Stars", Slot="CarpetColor", Name="Star Atlas", Material="Fabric", Color=rgb(31,35,81), Price=950, Currency="Gems" },
+	{ Id="Lantern_Twin", Slot="LanternColor", Name="Twin Flames", Color=rgb(255,116,56), Accent=rgb(68,224,255), Price=120000000, Currency="Cash" },
+	{ Id="Lamp_Orbit", Slot="LampStyle", Name="Pocket Planet", Price=1850, Currency="Gems" },
+	{ Id="Stairs_Piano", Slot="StairStyle", Name="Piano Keys", Material="SmoothPlastic", Color=rgb(250,239,210), Accent=rgb(31,27,42), Price=36000000, Currency="Cash" },
+	{ Id="Tower_Beacon", Slot="TowerStyle", Name="Harbor Beacon", Material="Concrete", Color=rgb(244,235,213), Price=420000000, Currency="Cash" },
+	{ Id="Path_Comet", Slot="PathStyle", Name="Meteor Shower", Material="Basalt", Color=rgb(32,37,67), Price=260000000, Currency="Cash" },
 	-- Wall paint (first 6 are the free starter colors)
 	{ Id = "Wall_SlateBlue", Slot = "WallColor", Name = "Slate Blue",   Color = rgb(95, 110, 140),  Price = 0, Starter = true },
 	{ Id = "Wall_BrickRed",  Slot = "WallColor", Name = "Brick Red",    Color = rgb(150, 60, 50),   Price = 0, Starter = true },
@@ -2067,21 +2078,17 @@ do
 			Id = item.Id, Slot = item.Slot, Name = item.Name, Price = item.Price,
 			Currency = item.Currency or "Cash", Material = item.Material,
 			Color = item.Color and item.Color:ToHex() or nil, Starter = item.Starter == true, Prestige = item.Prestige,
-			Event = item.Event, Luxury = item.Luxury, Animated = item.Animated, Collector=item.Collector, RewardOnly=item.RewardOnly,
+			Event = item.Event, Accent = item.Accent and item.Accent:ToHex(), Animated = item.Animated, Collector=item.Collector, RewardOnly=item.RewardOnly,
 		})
 	end
-	-- Shop order inside each tab: free, Cash, Gems, prestige unlocks, Luxury, events; cheapest first in each group
+	-- Keep price order consistent across prestige and event items.
 	local function group(item)
-		if item.Event then return 6 end
-		if item.Luxury then return 5 end
-		if item.Prestige then return 4 end
 		if (item.Price or 0) == 0 then return 1 end
 		return item.Currency == "Gems" and 3 or 2
 	end
 	table.sort(items, function(a, b)
 		local ga, gb = group(a), group(b)
 		if ga ~= gb then return ga < gb end
-		if ga == 4 and a.Prestige ~= b.Prestige then return a.Prestige < b.Prestige end
 		if a.Price ~= b.Price then return (a.Price or 0) < (b.Price or 0) end
 		return a.Id < b.Id
 	end)
@@ -3049,7 +3056,7 @@ local function applyStyle(plot)
 		if on then CollectionService:AddTag(part, "RainbowFX") else CollectionService:RemoveTag(part, "RainbowFX") end
 	end
 	for _, wallPart in ipairs(plot.Walls) do
-		wallPart.Color = style.WallColor.Color
+		wallPart.Color = (wallPart.Size.X>wallPart.Size.Z and style.WallColor.Accent) or style.WallColor.Color
 		wallPart.Material = Enum.Material[style.WallMaterial.Material]
 		rainbowTag(wallPart, plot.Owner ~= nil and style.WallColor.Animated == "Rainbow")
 	end
@@ -3067,22 +3074,22 @@ local function applyStyle(plot)
 		end
 	end
 	for _, trim in ipairs(plot.Trims) do
-		trim.Color = plot.Owner and style.TrimColor.Color or Color3.fromRGB(150, 150, 160)
+		trim.Color = plot.Owner and ((trim.Name=="ArchTop" or trim.Size.X>trim.Size.Z) and style.TrimColor.Accent or style.TrimColor.Color) or Color3.fromRGB(150, 150, 160)
 		trim.Material = Enum.Material[plot.Owner and style.TrimColor.Material or "SmoothPlastic"]
 		rainbow(trim, plot.Owner ~= nil and style.TrimColor.Animated == "Rainbow")
 	end
 	plot.Carpet.Color = style.CarpetColor.Color
 	plot.Carpet.Material = Enum.Material[style.CarpetColor.Material or "Fabric"]
-	for _, step in ipairs(plot.Stairs or {}) do
-		step.Color = style.StairStyle.Color
+	for i, step in ipairs(plot.Stairs or {}) do
+		step.Color = (i%2==0 and style.StairStyle.Accent) or style.StairStyle.Color
 		step.Material = Enum.Material[style.StairStyle.Material]
 	end
-	for _, lantern in ipairs(plot.Lanterns) do
-		lantern.Color = style.LanternColor.Color
+	for i, lantern in ipairs(plot.Lanterns) do
+		lantern.Color = (i%2==0 and style.LanternColor.Accent) or style.LanternColor.Color
 		rainbow(lantern, plot.Owner ~= nil and style.LanternColor.Animated == "Rainbow")
 		local light = lantern:FindFirstChildOfClass("PointLight")
 		if light then
-			light.Color = style.LanternColor.Glow or style.LanternColor.Color
+			light.Color = style.LanternColor.Glow or lantern.Color
 		end
 	end
 end
@@ -9096,9 +9103,11 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 				local tp = profile[target]
 				tp.Backpack = tp.Backpack or {}
 				table.insert(tp.Backpack, { Id = gem.Id, RunOnly=gem.RunOnly, Mutation = gem.Mutation }) -- new Uid on their side
-				shopEvent:FireClient(player, "Notify", "You gifted " .. gemName(gem) .. " to " .. target.DisplayName .. "!")
+				local nice=SNOW.Xmas.niceList(player,GEMS[gem.Id],target)
+				local sent="You gifted " .. gemName(gem) .. " to " .. target.DisplayName .. "!"
+				shopEvent:FireClient(player, "Notify", nice and "You are on the nice list! +1 Christmas Present" or sent)
 				shopEvent:FireClient(target, "Notify", player.DisplayName .. " gifted you " .. gemName(gem) .. "! (in your backpack)")
-				return { ok = true } -- both get saved by the regular autosave
+				return { ok = true }
 			end
 		end
 		return { ok = false }
@@ -9367,6 +9376,7 @@ SNOW.WipeSave = function(key,spent)
 					StoreMythics=p.StoreMythics,StoreMythicReceipts=p.StoreMythicReceipts,StoreMythicRevision=p.StoreMythicRevision,
 				InstantTiers = p.InstantTiers,
 					FavoriteRewardClaimed=p.FavoriteRewardClaimed,
+					XmasNiceList2026=p.XmasNiceList2026,
 					AdminPasses = p.AdminPasses,
 					GiftedPasses = p.GiftedPasses,             -- passes gifted by players or given by an admin (/pass)
 					GiftTargets = p.GiftTargets, GiftRevision = p.GiftRevision,
@@ -9761,6 +9771,19 @@ do
 		prof.Boosts.XmasLuck=math.max(os.time(),prof.Boosts.XmasLuck or 0)+reward.LuckSeconds
 		titleHooks.unlock(player,"Xmas2026",true)
 		return persist(player,prof,"+500 Gems, Christmas Present, 15m 2x Luck and XMAS 2026 title!")
+	end
+	-- Called only after a player-to-player backpack transfer succeeds.
+	function x.niceList(player,def,target)
+		local prof=profile[player]
+		if not x.active() or not prof or not saveAllowed[player] or prof.XmasNiceList2026 then return false end
+		local tier=def.Tier
+		if not (def.Secret or tier=="Rare" or tier=="Epic" or tier=="Legendary" or tier=="Exotic") then return false end
+		prof.XmasNiceList2026=true
+		table.insert(prof.PendingCrates,x.Tier)
+		prof.XmasRevision=(prof.XmasRevision or 0)+1
+		task.defer(savePlayer,player)
+		task.defer(savePlayer,target)
+		return true
 	end
 	function x.claim(player)
 		local prof=profile[player]
@@ -10454,7 +10477,7 @@ do
 	})
 end
 
-local ADMIN_HELP = "/christmas on|off|auto, /xmasgift, /resetelf, /resetxmas, /xmaslights, /milestone on|N|off, /starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
+local ADMIN_HELP = "/christmas on|off|auto, /nicelist, /xmasgift, /resetelf, /resetxmas, /xmaslights, /milestone on|N|off, /starterpack, /cash N, /gems N, /crate Mythic, /dropcrate Mythic, /gem Diamond Golden Bloody, /pass VIP, /unpass VIP, /globalevent rain, /globalcrate Mythic, /globalmessage text, /gear SpeedCoil, /spins N, /bloodmoon, /snowstorm, /highnoon, /rain, /graveyard, /serverluck, /craterain, /resetspin, /resetobby, /boost luck 10, /setprestige N. Add /to <name> first to target someone else"
 
 do
 	local messaging = game:GetService("MessagingService")
@@ -10737,6 +10760,8 @@ local function runAdminCommand(admin, message)
 		notify(admin,res.msg)
 		if res.ok and player~=admin and command=="/xmasgift" then notify(player,res.msg) end
 		return
+	elseif command=="/nicelist" then
+		result=player.Name..(prof.XmasNiceList2026 and " has earned the Nice List present." or " has not earned the Nice List present.")
 	elseif command=="/xmaslights" then
 		if not saveAllowed[player] or not cosmetics[player] then return end
 		cosmetics[player].Owned.Lamp_Candy=true
@@ -11012,7 +11037,7 @@ task.spawn(function()
 	local TextChatService = game:GetService("TextChatService")
 	local folder = TextChatService:WaitForChild("TextChatCommands", 15)
 	if folder then
-		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid", "lbrefresh", "christmas", "xmasgift", "resetxmas", "resetelf", "xmaslights" }) do
+		for _, name in ipairs({ "cash", "gems", "crate", "gem", "bloodmoon", "snowstorm", "highnoon", "graveyard", "collector", "rain", "serverluck", "craterain", "milestone", "resetspin", "resetobby", "boost", "title", "to", "setprestige", "starterpack", "admin", "spins", "pass", "unpass", "globalevent", "globalcrate", "globalmessage", "gear", "dropcrate", "kick", "ban", "unban", "tp", "bring", "wipe", "wipeid", "lbrefresh", "christmas", "xmasgift", "resetxmas", "resetelf", "nicelist", "xmaslights" }) do
 			local cmd = Instance.new("TextChatCommand")
 			cmd.Name = "Admin_" .. name
 			cmd.PrimaryAlias = "/" .. name

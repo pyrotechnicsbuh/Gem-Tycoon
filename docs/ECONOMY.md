@@ -1,6 +1,27 @@
 # Economy reference
 
+## Base Shop
+
+All ten additions are permanent cosmetics with no prestige requirement. Buying still requires a market visit. Equipping owned items is free.
+
+| Category | Finish | Price |
+|---|---|---:|
+| Wall Paint | Dusk Horizon | $8.5M |
+| Wall Material | Shipyard Steel | 450 Gems |
+| Floor | Caldera | $18M |
+| Trim | Ink & Gold | $65M |
+| Carpet | Star Atlas | 950 Gems |
+| Light Color | Twin Flames | $120M |
+| Path Lamps | Pocket Planet | 1,850 Gems |
+| Stairs | Piano Keys | $36M |
+| Towers | Harbor Beacon | $420M |
+| Path | Meteor Shower | $260M |
+
+Cash and Gems filters show priced items in ascending price order. Owned includes free defaults. Unlocked includes owned items and anything without an active event or prestige restriction, regardless of balance. Unowned Collector and reward-only items stay hidden.
+
 ## Christmas 2026
+
+The first successful gift of a Rare, Epic, Legendary, Exotic or Secret gem to another player during the event queues one Christmas Present for the sender. All Secret ranks count. The gem's own tier determines eligibility. Mutations and crate rarity have no effect. The saved Nice List flag is independent of the elf and code resets. Admin → Gifts → Nice List? checks the selected local player.
 
 Auto runs from midnight December 24, 2026 until midnight January 4, 2027 in Riga. Admin → Events → Christmas changes the current server or broadcasts to running servers. Auto restores the schedule. Overrides end on restart. Rewards are real even when forced on. Use isolated saves for testing.
 

@@ -51,7 +51,14 @@ function Decor.head(parent,cf,id,color,tints)
 		return
 	end
 	trim(CF(0,-.98,0),V(1.26,.24,1.26))
-	if id=="Lamp_Candy" then
+	if id=="Lamp_Orbit" then
+		local center=CF(0,.35,0)
+		trim(CF(0,-.6,0),V(.3,.72,.3))
+		block("Planet",center,V(1.65,1.65,1.65)).Shape=Enum.PartType.Ball
+		local axis=center*turn(65)
+		block("Ring",axis,V(.12,2.85,2.85),M.Metal,hex("F3B857")).Shape=Enum.PartType.Cylinder
+		block("Moon",axis*CF(0,1.49,0),V(.46,.46,.46),M.SmoothPlastic,hex("FFF6D6")).Shape=Enum.PartType.Ball
+	elseif id=="Lamp_Candy" then
 		for i=0,6 do
 			block("Peppermint",CF(0,-.7+i*.36,0),V(.5,.37,.5),M.SmoothPlastic,i%2==0 and hex("E72B43") or hex("FFFBEC"))
 		end
@@ -127,7 +134,19 @@ function Decor.path(parent,cf,length,id)
 		local step=length/count
 		for i=1,count do draw((i-.5)*step-length/2,step,i) end
 	end
-	if id=="Path_Collector" then
+	if id=="Path_Comet" then
+		for _,s in ipairs({-1,1}) do
+			tile(4.55*s,0,.14,length,M.Metal,"DFAEFF")
+		end
+		repeatAlong(10,function(z,d,i)
+			local s=i%2==0 and 1 or -1
+			local x=s*2.35
+			tile(x,z-1.6,1.32,1.32,M.Neon,i%2==0 and "74EDFF" or "FFA2CA",45)
+			tile(x,z+1.4,.29,3.8,M.SmoothPlastic,"A894FF")
+			tile(x+s*.57,z+.78,.17,2.54,M.Metal,"E5CFFF")
+			tile(x-s*.57,z+.35,.17,1.68,M.Metal,"88CBFF")
+		end)
+	elseif id=="Path_Collector" then
 		for _,s in ipairs({-1,1}) do
 			tile(4.62*s,0,.68,length,M.Marble,"17141E")
 			tile(4.09*s,0,.13,length,M.Metal,"DAB473")
@@ -167,7 +186,45 @@ function Decor.path(parent,cf,length,id)
 	end
 end
 
+local function beacon(parent,cf,h)
+	for _,s in ipairs({-1,1}) do
+		part(parent,"Stripe",cf*CF(0,s*h*.21,0),V(4.06,h*.16,4.06),M.Concrete,hex("D64946"))
+	end
+	part(parent,"Gallery",cf*CF(0,h/2-.28,0),V(5,.56,5),M.Metal,hex("25334B"))
+	for i=0,3 do
+		local at=cf*CFrame.Angles(0,i*math.pi/2,0)*CF(0,h*.36,-2.05)
+		part(parent,"Porthole",at,V(1.4,1.4,.12),M.Metal,hex("25334B")).Shape=Enum.PartType.Ball
+		part(parent,"Window",at*CF(0,0,-.07),V(.98,.98,.12),M.Neon,hex("FFE6A5")).Shape=Enum.PartType.Ball
+	end
+end
+
+local function atlas(parent,cf,length)
+	for _,s in ipairs({-1,1}) do
+		part(parent,"Braid",cf*CF(s*2.7,.075,0),V(.13,.04,length),M.Metal,hex("EDC473"))
+	end
+	local count=math.max(1,math.floor(length/8))
+	for i=1,count do
+		local at=cf*CF(0,.075,((i-.5)/count-.5)*length)
+		for j=0,1 do
+			part(parent,"Star",at*CF(0,.012*j,0)*CFrame.Angles(0,j*math.pi/4,0),V(2,.04,2),M.Metal,hex("F2CC81"))
+		end
+		part(parent,"Sapphire",at*CF(0,.04,0)*CFrame.Angles(0,math.pi/4,0),V(1.14,.04,1.14),M.Fabric,hex("364B99"))
+	end
+end
+
 function Decor.gild(plot)
+	local h=plot.Beacon and plot.Towers[1].Size.Y or 0
+	if h~=plot.BeaconHeight then
+		plot.BeaconHeight=h
+		if plot.Beacons then plot.Beacons:Destroy() plot.Beacons=nil end
+		if h>0 then
+			local f=Instance.new("Folder")
+			f.Name="Beacons"
+			for _,t in ipairs(plot.Towers) do beacon(f,t.CFrame,h) end
+			f.Parent=plot.Model
+			plot.Beacons=f
+		end
+	end
 	local height=plot.Gilded and plot.Towers[1].Size.Y or 0
 	if height==plot.GoldHeight then return end
 	plot.GoldHeight=height
@@ -195,8 +252,20 @@ function Decor.gild(plot)
 	plot.TrimSpire=f
 end
 function Decor.apply(plot,style,tag)
+	plot.Beacon=style.TowerStyle.Id=="Tower_Beacon"
 	plot.Gilded=style.TowerStyle.Id=="Tower_Collector"
 	Decor.gild(plot)
+	if style.CarpetColor.Id=="Carpet_Stars" then
+		if not plot.Atlas then
+			plot.Atlas=Instance.new("Folder")
+			plot.Atlas.Name="StarAtlas"
+			atlas(plot.Atlas,plot.Carpet.CFrame,plot.Carpet.Size.Z)
+			plot.Atlas.Parent=plot.Model
+		end
+	elseif plot.Atlas then
+		plot.Atlas:Destroy()
+		plot.Atlas=nil
+	end
 	local finish=style.FloorMaterial
 	local function paint(p)
 		if p then
@@ -231,8 +300,13 @@ function Decor.apply(plot,style,tag)
 		local folder=Instance.new("Folder")
 		folder.Name="PathLights"
 		plot.Tints={}
-		for _,frame in ipairs(plot.PathLamps) do
+		plot.Secondary={}
+		for i,frame in ipairs(plot.PathLamps) do
+			local start=#plot.Tints+1
 			Decor.head(folder,frame*CF(0,id=="Lamp_Auto" and .5 or .98,0),id,light.Color,plot.Tints)
+			if i%2==0 then
+				for j=start,#plot.Tints do plot.Secondary[j]=true end
+			end
 		end
 		-- Lamp heads on real paths are solid, so players can stand on them (previews stay non-solid)
 		for _,p in ipairs(folder:GetDescendants()) do
@@ -242,15 +316,15 @@ function Decor.apply(plot,style,tag)
 		plot.Heads=folder
 		plot.HeadId=id
 	end
-	for _,p in ipairs(plot.Tints) do
-		p.Color=light.Color
+	for i,p in ipairs(plot.Tints) do
+		p.Color=(plot.Secondary[i] and light.Accent) or light.Color
 		tag(p,plot.Owner~=nil and light.Animated=="Rainbow")
 	end
 end
 
 function Decor.preview(swatch,item,color)
 	local viewport=Instance.new("ViewportFrame")
-	if item.Event or item.Luxury then
+	if item.Event then
 		viewport.Position=UDim2.fromScale(.5,0)
 		viewport.Size=UDim2.fromScale(.5,1)
 	else
@@ -267,6 +341,15 @@ function Decor.preview(swatch,item,color)
 	if item.Slot=="LampStyle" then
 		Decor.head(viewport,CF(),Decor.resolve(item.Id),color,{})
 		camera.CFrame=CFrame.lookAt(V(2.6,1.8,-7),V(0,.35,0))
+	elseif item.Id=="Tower_Beacon" then
+		part(viewport,"Tower",CF(),V(4,15,4),M.Concrete,hex(item.Color))
+		beacon(viewport,CF(),15)
+		part(viewport,"Lamp",CF(0,8.5,0),V(2,2,2),M.Neon,color)
+		camera.CFrame=CFrame.lookAt(V(14,9,-30),V(0,1,0))
+	elseif item.Id=="Carpet_Stars" then
+		part(viewport,"Runner",CF(),V(6,.1,17),M.Fabric,hex(item.Color))
+		atlas(viewport,CF(),17)
+		camera.CFrame=CFrame.lookAt(V(19,22,-9),V())
 	else
 		part(viewport,"Sample",CF(),V(10,.3,13),M[item.Material],Color3.fromHex(item.Color))
 		Decor.path(viewport,CF(),13,item.Id)
