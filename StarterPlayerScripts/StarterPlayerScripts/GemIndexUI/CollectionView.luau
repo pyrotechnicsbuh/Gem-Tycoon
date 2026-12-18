@@ -124,11 +124,18 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 		body.Position=UDim2.fromOffset(sidebar+25,62)
 		body.Size=UDim2.new(1,-sidebar-37,1,-74)
 		local w=width-sidebar-43
+		local christmas=workspace:GetAttribute("Christmas2026")==true
+		if not christmas and catalog.Crates[selected].Event=="Christmas 2026" then
+			selected=1
+			reset=true
+		end
 		local i=selected
 		local crate=catalog.Crates[i]
 		local tint=accent(crate)
 		local order={}
-		for k in ipairs(catalog.Crates) do table.insert(order,k) end
+		for k,entry in ipairs(catalog.Crates) do
+			if christmas or entry.Event~="Christmas 2026" then table.insert(order,k) end
+		end
 		table.sort(order,function(a,b)
 			return a+(catalog.Crates[a].Event and 100 or 0)<b+(catalog.Crates[b].Event and 100 or 0)
 		end)
@@ -248,6 +255,10 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 		end
 	end
 	page:GetPropertyChangedSignal("Visible"):Connect(refresh)
+	workspace:GetAttributeChangedSignal("Christmas2026"):Connect(function()
+		render(false)
+		refresh()
+	end)
 	panel:GetPropertyChangedSignal("Visible"):Connect(refresh)
 	page:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(render,false) end)
 	catalogValue.Changed:Connect(function() table.clear(meshes) refresh() end)

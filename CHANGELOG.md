@@ -2,6 +2,9 @@
 
 ## 2026-12-18
 
+- Moved the Christmas opening to December 24 at midnight in Riga. The Christmas Index page now closes with the event. Long code messages wrap inside the popup.
+- Cleared holiday decorations from all six paths, rounded the candy canes and dressed Holly in an R15 catalog outfit. Added a mosaic plaza, crystal outcrops, lagoon and mountains year-round.
+
 - Added the Christmas 2026 schedule, snow-covered island, trees, candy canes, presents and Holly the Elf. Her free crate has a saved 12-hour cooldown. XMAS2026 grants a one-time bundle.
 - Added Christmas crates, six keepsakes, Candy Cane Lights, two titles and the stackable Festive mutation. Christmas increases Snowstorm frequency. Festive also rolls in clear weather.
 - Added local and global Christmas overrides and selected-player gift controls to the admin panel. Separated visible Index page numbers from saved crate tiers so the hidden Golden Cache page cannot displace Christmas.

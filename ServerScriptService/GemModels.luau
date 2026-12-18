@@ -1802,10 +1802,89 @@ function GemModels.Apply(root, id, scale)
 	return true
 end
 
--- Lightweight anchored scenery. Only the elf's torso hosts a prompt.
+-- Non-interactive backdrop and plaza inlay. Original terrain handles movement,
+-- and the spawn raycasts still see the same surface.
+function GemModels.Landscape(world)
+	local group=Instance.new("Folder")
+	group.Name="IslandScenery"
+	local function tile(name,cf,size,color,material,shape)
+		local p=Instance.new(shape=="peak" and "CornerWedgePart" or "Part")
+		if shape=="disc" then p.Shape=Enum.PartType.Cylinder end
+		p.Name=name
+		p.Anchored=true
+		p.CanCollide=false
+		p.CanTouch=false
+		p.CanQuery=false
+		p.CastShadow=false
+		p.Size=size
+		p.CFrame=cf
+		p.Material=material or M.SmoothPlastic
+		p.Color=color
+		p.Parent=group
+	end
+	local function disc(name,r,y,color,mat,height)
+		local h=height or .05
+		tile(name,CF(0,y-h/2,0)*ANG(0,0,DEG(90)),V(h,r*2,r*2),color,mat,"disc")
+	end
+	local function peak(cf,w,h,color,material)
+		for _,q in ipairs(QUADS) do
+			tile("Peak",cf*CF(q[1]*w/4,h/2,q[2]*w/4)*ANG(0,DEG(q[3]),0),V(w/2,h,w/2),color,material,"peak")
+		end
+	end
+	-- Raised cliffs, shallow turquoise water and distant snowy gem peaks.
+	disc("Sea",1020,-16,rgb(42,136,188),M.SmoothPlastic,2)
+	disc("Lagoon",343,-15.7,rgb(47,183,199))
+	disc("Shallows",279,-15.45,rgb(106,220,218))
+	disc("Cliff",249,-3.9,rgb(85,104,135),M.Slate,14)
+	local rng=Random.new(20261226)
+	for i=0,17 do
+		local az=ANG(0,DEG(20*i+5),0)
+		local cliff=az*CF(0,-11,-246)*ANG(0,.05,.024)
+		tile("Shore",cliff,V(86,12,16),rgb(102,127,148),M.Rock)
+		local mountain=az*CF(0,-20,-rng:NextInteger(408,570))*ANG(0,rng:NextNumber(),0)
+		local w,h=rng:NextInteger(122,224),rng:NextInteger(70,154)
+		peak(mountain,w,h,i%2==0 and rgb(117,151,190) or rgb(94,127,164),M.Slate)
+		peak(mountain*CF(0,h*.68,0),w*.335,h*.335,rgb(224,243,255),M.Snow)
+	end
+	local gold=rgb(255,215,119)
+	local slate=rgb(52,68,101)
+	disc("Plaza rim",22,.43,slate,M.Slate)
+	disc("Brass",21.45,.46,gold,M.Metal)
+	disc("Paving",21.1,.49,rgb(156,180,201),M.Cobblestone)
+	disc("Medallion",10.4,.52,slate,M.Slate)
+	disc("Gold edge",9.8,.55,gold,M.Metal)
+	disc("Inlay",9.45,.58,rgb(33,60,92))
+	local hues={rgb(72,235,216),rgb(101,176,255),rgb(175,133,255),rgb(255,123,167),rgb(255,185,69),rgb(91,225,136)}
+	for i=0,5 do
+		local az=ANG(0,DEG(i*60+30),0)
+		local color=hues[i+1]
+		for _,r in ipairs({13,16,19}) do
+			local w=r==16 and 2.45 or 1.15
+			local cf=az*CF(0,.524,-r)*ANG(0,DEG(45),0)
+			tile("Path inlay",cf,V(w,.06,w),slate)
+			tile("Gemstone",cf*CF(0,.045,0),V(w*.72,.05,w*.72),color)
+		end
+		tile("Petal",az*CF(0,.61,-5.7)*ANG(0,DEG(45),0),V(4.5,.04,4.5),color)
+		-- Small crystal outcrops only in the gaps separating the six plots.
+		local base=ANG(0,DEG(i*60),0)*CF(0,0,-179)
+		for j=-1,1 do
+			local h=j==0 and 11 or 6
+			local cf=base*CF(j*3,-1,math.abs(j)*1.6)*ANG(0,.4,-j*.42)
+			tile("Quartz",cf*CF(0,h/2,0),V(3.2,h,3.2),color,M.Ice)
+			peak(cf*CF(0,h,0),3.2,3.9,color:Lerp(WHITE,.28),M.SmoothPlastic)
+		end
+	end
+	disc("Hub",3.9,.65,gold,M.Metal)
+	disc("Core",3.55,.68,slate)
+	tile("Diamond",CF(0,.72,0)*ANG(0,DEG(45),0),V(4.2,.06,4.2),rgb(126,251,242))
+	group.Parent=world
+	return group
+end
+
+-- Lightweight anchored scenery. Only the elf's prompt anchor is interactive.
 function GemModels.ChristmasScene(folder)
 	local red,green,gold=rgb(217,28,57),rgb(18,144,91),rgb(255,204,67)
-	local dark,skin=rgb(45,34,41),rgb(255,200,138)
+
 	local function part(name,cf,size,color,material,shape)
 		local p=Instance.new("Part")
 		p.Name=name
@@ -1831,15 +1910,26 @@ function GemModels.ChristmasScene(folder)
 		end
 	end
 	local function cane(cf)
-		for i=0,7 do
-			part("Peppermint",cf*CF(0,.55+i*1.1,0),V(1.12,1.1,1.1),i%2==0 and red or WHITE)
+		-- Cylinders meet at rounded joints so the stripe faces never overlap.
+		local function stick(a,b,color)
+			local d=b-a
+			local angle=math.atan2(d.Y,d.X)
+			part("Peppermint",cf*CF((a+b)*.5)*ANG(0,0,angle),V(d.Magnitude,1.1,1.1),color,M.SmoothPlastic,Enum.PartType.Cylinder)
 		end
+		local last=V(0,0,0)
 		for i=1,8 do
-			local a=i*math.pi/8
-			part("Candy arch",cf*CF(1.75-1.75*math.cos(a),8.65+1.75*math.sin(a),0)*ANG(0,0,-a),
-				V(1.12,.96,1.1),i%2==1 and red or WHITE)
+			local tip=V(0,i*1.1,0)
+			stick(last,tip,i%2==1 and red or WHITE)
+			last=tip
 		end
-		part("Candy tip",cf*CF(3.5,7.88,0),V(1.12,1,1.1),red)
+		for i=1,9 do
+			local a=math.min(i,8)*math.pi/8
+			local tip=V(1.75-1.75*math.cos(a),8.8+1.75*math.sin(a)-(i==9 and 1.15 or 0),0)
+			local color=i%2==1 and red or WHITE
+			stick(last,tip,color)
+			part("Candy arch",cf*CF(tip),V(1.1,1.1,1.1),color,M.SmoothPlastic,Enum.PartType.Ball)
+			last=tip
+		end
 	end
 	local function tree(cf)
 		part("Trunk",cf*CF(0,1,0),V(1.4,2,1.4),rgb(113,64,43),M.Wood)
@@ -1855,42 +1945,52 @@ function GemModels.ChristmasScene(folder)
 		end
 		for i=0,1 do part("Star",cf*CF(0,10.5,0)*ANG(0,0,DEG(45*i)),V(1.6,1.6,.32),gold,M.Neon) end
 	end
-	-- The paths sit at multiples of 60 degrees. Keep the lanes clear.
+	-- Local -Z already points between two paths. Repeat at 60-degree intervals.
 	for i=0,5 do
-		local cf=ANG(0,DEG(30+i*60),0)*CF(0,0,-54)
+		local cf=ANG(0,DEG(i*60),0)*CF(0,0,-54)
 		cane(cf)
 		present(cf*CF(-2.2,0,0)*ANG(0,.3,0),2.6,i%2==0 and green or red)
 		present(cf*CF(.5,0,1.6),1.75,rgb(57,115,214))
 		tree(cf*CF(0,0,-38))
 	end
 	-- Face spawn from the plaza, just in front of Codes.
-	local base=CF(0,.4,16)
+	local base=CF(0,.5,16)
 	present(base*CF(-3.2,0,0)*ANG(0,.28,0),2.3,red)
 	present(base*CF(3,0,.2)*ANG(0,-.38,0),1.9,green)
-	local function body(name,x,y,z,w,h,d,color,angle)
-		return part(name,base*CF(x,y,z)*ANG(0,0,DEG(angle or 0)),V(w,h,d),color)
-	end
-	local torso=body("Holly",0,2.8,0,2,2,1,green)
-	for _,s in ipairs({-1,1}) do
-		body("Leg",s*.5,1.1,0,.89,1.55,.9,red)
-		body("Sock",s*.5,.92,0,.91,.32,.92,WHITE)
-		body("Boot",s*.5,.33,-.18,.98,.66,1.34,dark)
-		body("Sleeve",s*1.48,2.98,0,.88,1.48,.96,green,s*12)
-		body("Cuff",s*1.65,2.27,0,.94,.3,1,WHITE,s*12)
-		body("Mitten",s*1.72,1.98,0,.8,.54,.88,red,s*12)
-		body("Ear",s*1.08,4.55,0,.51,.32,.37,skin,s*35)
-		body("Eye",s*.38,4.54,-.54,.12,.23,.06,dark)
-		body("Cheek",s*.62,4.32,-.54,.22,.11,.06,rgb(246,128,106))
-	end
-	body("Belt",0,2.34,0,2.06,.36,1.05,dark)
-	body("Buckle",0,2.34,-.55,.55,.44,.1,gold)
-	body("Scarf",0,3.8,0,2.11,.34,1.12,red)
-	body("Head",0,4.54,0,1.94,1.28,1.06,skin)
-	body("Smile",0,4.2,-.55,.4,.065,.06,dark)
-	for _,s in ipairs({-1,1}) do body("Smile",s*.24,4.25,-.55,.14,.065,.06,dark,s*42) end
-	body("Brim",0,5.13,0,2.22,.36,1.3,WHITE)
-	for i=0,3 do body("Cap",i*i*.06,5.45+i*.31,0,1.85-.39*i,.43,1.16-.17*i,green,-i*12) end
-	part("Bell",base*CF(.98,6.36,0),V(.53,.53,.53),gold,M.Metal,Enum.PartType.Ball)
-	return torso
+	-- Keep the prompt usable while Roblox resolves the outfit.
+	local anchor=part("HollyPrompt",base*CF(0,2.8,0),V(1,1,1),green)
+	anchor.Transparency=1
+	task.spawn(function()
+		local desc=Instance.new("HumanoidDescription")
+		desc.HatAccessory="332744533,19704809" -- Super Happy Elf Hat and Elf Ears
+		desc.Shirt=15514541848
+		desc.Pants=7903408920
+		for _,limb in ipairs({"Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg"}) do
+			desc[limb.."Color"]=rgb(255,204,153)
+		end
+		local ok,npc
+		for attempt=1,3 do
+			ok,npc=pcall(function()
+				return game:GetService("Players"):CreateHumanoidModelFromDescriptionAsync(desc,Enum.HumanoidRigType.R15)
+			end)
+			if ok or not anchor.Parent then break end
+			task.wait(attempt*2)
+		end
+		desc:Destroy()
+		if not ok then warn("Holly outfit unavailable",npc) return end
+		if not anchor.Parent then npc:Destroy() return end
+		npc.Name="Holly"
+		local root=npc.HumanoidRootPart
+		local hum=npc.Humanoid
+		hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+		hum.AutoRotate=false
+		root.Anchored=true
+		for _,p in ipairs(npc:GetDescendants()) do
+			if p:IsA("BasePart") then p.CanCollide=false p.CanTouch=false p.CanQuery=false end
+		end
+		npc:PivotTo(base*CF(0,hum.HipHeight+root.Size.Y/2+.1,0))
+		npc.Parent=folder
+	end)
+	return anchor
 end
 return GemModels

@@ -8,7 +8,7 @@ local function section(first,last)
 	return src:sub(i,j-1).."\n"
 end
 local code=[=[
-local now=1798236000
+local now=1798063200
 local os={time=function() return now end}
 local time=function() return 0 end
 local Color3={fromRGB=function() return {} end,fromHex=function() return {} end}
@@ -37,6 +37,7 @@ local ANCIENT_TIER,DIVINE_TIER=11,12
 ..section("-- Christmas 2026. All rewards","do\n\tlocal x=SNOW.Xmas\n\tlocal island")
 ..[=[
 local x=SNOW.Xmas
+assert(x.Start==now and x.Finish==1799013600)
 assert(not x.active(x.Start-1) and x.active(x.Start) and x.active(x.Finish-1) and not x.active(x.Finish))
 assert(RARITIES[15].Name=="Christmas" and RARITIES[14].Golden and #SNOW.WorldPool==9)
 local cumulative=0

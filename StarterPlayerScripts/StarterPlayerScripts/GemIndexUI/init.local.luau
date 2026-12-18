@@ -638,7 +638,10 @@ local function showCodesPopup()
 	popup.Name = "CodesPopup"
 	popup.AnchorPoint = Vector2.new(0.5, 0.5)
 	popup.Position = UDim2.fromScale(0.5, 0.5)
-	popup.Size = UDim2.fromOffset(420, 230)
+	popup.Size = UDim2.new(1,-28,0,252)
+	local limits=Instance.new("UISizeConstraint")
+	limits.MaxSize=Vector2.new(420,252)
+	limits.Parent=popup
 	M.tint(popup,Color3.fromHex("352449"),DARK,80)
 	popup.Parent = gui
 	corner(popup, 16)
@@ -669,7 +672,13 @@ local function showCodesPopup()
 
 	local message = Instance.new("TextLabel")
 	message.Position = UDim2.fromOffset(20, 116)
-	message.Size = UDim2.new(1, -40, 0, 30)
+	message.Size = UDim2.new(1, -40, 0, 64)
+	message.TextWrapped = true
+	message.TextScaled = true
+	local fontLimit=Instance.new("UITextSizeConstraint")
+	fontLimit.MinTextSize=11
+	fontLimit.MaxTextSize=17
+	fontLimit.Parent=message
 	message.BackgroundTransparency = 1
 	message.Text = ""
 	message.TextColor3 = Color3.fromRGB(200, 200, 200)

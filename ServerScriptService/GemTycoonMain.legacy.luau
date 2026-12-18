@@ -728,8 +728,8 @@ SNOW = {
 	StandChance = 0.05,       -- per gem on a stand, every minute of the storm
 	Active = false,
 }
--- Server clock, midnight Dec 26 through Jan 3 inclusive in Riga (UTC+2).
-SNOW.Xmas = {Tier=15, Start=1798236000, Finish=1799013600, Mode="auto",
+-- Server clock, midnight Dec 24 through Jan 3 inclusive in Riga (UTC+2).
+SNOW.Xmas = {Tier=15, Start=1798063200, Finish=1799013600, Mode="auto",
 	WorldChance=.25, ElfChance=.55, Cooldown=12*3600, UnboxChance=.01, StandChance=.0015}
 function SNOW.Xmas.active(now)
 	local x=SNOW.Xmas
@@ -1657,6 +1657,7 @@ makePart({
 	Parent = world,
 })
 
+require(script.Parent.GemModels).Landscape(world)
 -- Decorations: trees, bushes, flowers and rocks between the paths.
 -- Leaves can't be touched or bumped into, and falling crates pass through trunks,
 -- so nothing ever gets stuck in a tree.
@@ -9749,7 +9750,7 @@ do
 		local c=cosmetics[player]
 		local gems=getStat(player,"Gems")
 		if not prof or not c or not saveAllowed[player] or not gems then return {ok=false,msg="Data not ready"} end
-		if not adminGrant and not x.active() then return {ok=false,msg="XMAS2026 runs Dec 26 – Jan 3 (Riga time)."} end
+		if not adminGrant and not x.active() then return {ok=false,msg="XMAS2026 runs Dec 24 – Jan 3 (Riga time)."} end
 		if prof.XmasClaimed or c.Redeemed.XMAS2026 then return {ok=false,msg="XMAS2026 already claimed."} end
 		local reward=CODES.XMAS2026
 		prof.XmasClaimed=true
@@ -10587,7 +10588,7 @@ do
 		if not isAdmin(admin) then return reply(false,"Admin only") end
 		if action=="Christmas" then
 			if input=="status" then
-				return reply(true,"Christmas: "..SNOW.Xmas.Mode.." • "..(SNOW.Xmas.active() and "active" or "inactive").." • Dec 26 – Jan 3 Riga")
+				return reply(true,"Christmas: "..SNOW.Xmas.Mode.." • "..(SNOW.Xmas.active() and "active" or "inactive").." • Dec 24 – Jan 3 Riga")
 			end
 			if (token~="server" and token~="global") or (input~="on" and input~="off" and input~="auto") then
 				return reply(false,"Invalid Christmas setting.")

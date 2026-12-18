@@ -572,7 +572,7 @@ do
 		end
 		if value=="status" or (not global and value~="on") then submit() return end
 		prompt.Text="Christmas 2026 • "..value
-		summary.Text=(global and "All running servers" or "This server").." until Auto or restart.\nRewards are real. Auto follows Dec 26 – Jan 3."
+		summary.Text=(global and "All running servers" or "This server").." until Auto or restart.\nRewards are real. Auto follows Dec 24 – Jan 3."
 		sendButton.Text="Confirm"
 		confirm=submit
 		shade.Visible=true
