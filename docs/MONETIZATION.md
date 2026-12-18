@@ -32,9 +32,13 @@ All five products were enabled and checked against MarketplaceService on Decembe
 
 ## Spending counters and gifts
 
-Store, Gem pack, Mythic pack and donation receipts keep their own spending totals. All other developer products (summons, Cash Shop crates, pass gifts, Instant Unbox, respins, the stash, Robux upgrades and Instant Steals) add CurrencySpent to RobuxSpent and ProductRobux through granted() in Social.ProcessProduct, only on the path that returns PurchaseGranted. A receipt that returns NotProcessedYet adds nothing, so a retry counts once.
+Store items, summons, Cash Shop crates, pass gifts, Instant Unbox, respins, the stash, Robux upgrades and Instant Steals use Profile.StoreReceipts. Social.RecordStorePurchase records the purchase ID and updates RobuxSpent and ProductRobux before saving. Gem packs, Mythic packs and donations retain their separate receipt maps.
 
-Pass gifts for an absent receiver are written to their saved profile. savePlayer merges GiftedPasses from the stored profile, so a server holding an older copy keeps the gift. Gifted passes are never revoked, and admin removals use AdminPasses.
+The callback rejects missing IDs and simultaneous callbacks for the same ID in this server. A failed save leaves the purchase pending with its reward and totals in memory. A retry saves that state again. A new PurchaseId for the same product is a separate purchase. A saved receipt also prevents repeating the buyer reward after rejoining. This does not reconstruct historical receipt IDs or past totals.
+
+Pass gifts save the recipient in GiftTargets before checkout. A canceled prompt clears that intent. GiftRevision prevents older snapshots from undoing the change. The receipt replaces the intent with the recipient's user ID in StoreReceipts. A numeric value pins the recipient for retries. Other products use true. After the buyer saves, the server writes the recipient's permanent GiftedPasses flag with UpdateAsync before acknowledging the receipt. This works even if the recipient leaves. A retry sets the same flag again. Admin removals use AdminPasses.
+
+Only the buyer's profile is saved as a single transaction. Live server boosts and the other player's plot in an Instant Steal are separate effects. A lost server before the buyer save or overlapping servers with stale profiles can still require reconciliation. Test these cases in an isolated experience. Do not treat the admin purchase log as a delivery ledger.
 
 Events cannot be bought. The SUMMONS table has no Blood Moon entry.
 
@@ -56,4 +60,4 @@ Within each history store, recent_0 through recent_3 partition activity by buyer
 
 Cash, potion and Starter Pack grants share Profile.StoreReceipts, persisted with the reward. A failed save keeps the receipt pending. Retries reuse the grant and spending totals. An older save missing a confirmed receipt is rejected. This applies to newly processed purchases. Existing gem and Mythic receipt keys stay separate.
 
-Run tests/store-retry.luau in the Studio Edit command bar with Script Sync current. It extracts the receipt functions and uses fake profile, currency, time and persistence. It makes no purchases or DataStore calls. Separately test reconnects and simultaneous servers in an isolated experience.
+Run tests/store-retry.luau, tests/product-retry.luau and tests/StarterPack.spec.luau individually in the Studio Edit command bar with Script Sync current. They extract the receipt functions and use isolated mocks. The product test uses the real save callback against a fake store and covers concurrent callbacks, stale snapshots, rejoining, canceled gifts, a crash before the first receipt save and offline recipients. These tests make no real purchases or DataStore calls.

@@ -8839,9 +8839,7 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 		if alreadyHas then
 			return { ok = false, msg = target.Name .. " already has " .. pass.Name }
 		end
-		pendingGift[player] = { Key = itemId, TargetUserId = target.UserId, TargetName = target.Name }
-		MarketplaceService:PromptProductPurchase(player, pass.GiftProductId)
-		return { ok = true, msg = "Confirm the purchase to gift " .. pass.Name .. " to " .. target.Name }
+		return Social.PromptPassGift(player, itemId, pass, target)
 	end
 
 	if action == "PrestigeInfo" then
@@ -9301,6 +9299,7 @@ SNOW.WipeSave = function(key,spent)
 					FavoriteRewardClaimed=p.FavoriteRewardClaimed,
 					AdminPasses = p.AdminPasses,
 					GiftedPasses = p.GiftedPasses,             -- passes gifted by players or given by an admin (/pass)
+					GiftTargets = p.GiftTargets, GiftRevision = p.GiftRevision,
 					VipFromSpin = p.VipFromSpin,               -- VIP won on the Daily Spin
 					StashRobux = p.StashRobux,                 -- Robux stash pallet
 					PermanentGear = p.PermanentGear,           -- Starter Pack's Fusion Coil
@@ -9580,6 +9579,9 @@ local function savePlayer(player, leaving)
 		Plot = plot and serializePlot(plot) or savedPlot[player],
 	}
 	data.Profile.PendingCrates=table.clone(data.Profile.PendingCrates or {})
+	data.Profile.InstantTiers=table.clone(data.Profile.InstantTiers or {})
+	data.Profile.GiftedPasses=table.clone(data.Profile.GiftedPasses or {})
+	data.Profile.GiftTargets=table.clone(data.Profile.GiftTargets or {})
 	data.Profile.GemPackReceipts=table.clone(data.Profile.GemPackReceipts or {})
 	data.Profile.StoreReceipts=table.clone(data.Profile.StoreReceipts or {})
 	if data.Profile.Boosts then data.Profile.Boosts=table.clone(data.Profile.Boosts) end
@@ -9607,9 +9609,10 @@ local function savePlayer(player, leaving)
 					if not data.Profile.StoreMythicReceipts[key] then return nil end
 				end
 				if (old.Profile.LoginCount or 0)>(data.Profile.LoginCount or 0) then return nil end
-				-- Reject snapshots taken before a confirmed Store purchase.
-				for id in pairs(old.Profile.StoreReceipts or {}) do
-					if not data.Profile.StoreReceipts[id] then return nil end
+				if (old.Profile.GiftRevision or 0)>(data.Profile.GiftRevision or 0) then return nil end
+				-- Reject older snapshots and never change a committed gift's recipient.
+				for id, value in pairs(old.Profile.StoreReceipts or {}) do
+					if data.Profile.StoreReceipts[id] ~= value then return nil end
 				end
 				-- An older autosave must never undo a confirmed Gem purchase.
 				for id in pairs(old.Profile.GemPackReceipts or {}) do
@@ -9710,9 +9713,46 @@ function Social.GrantStarter(player,prof,item)
 	return true
 end
 
+-- Persist the intended recipient before checkout. A receipt can arrive on a
+-- different server before we have ever seen its PurchaseId.
+function Social.ClearGiftPrompt(player, key)
+	local prof = profile[player]
+	local p = pendingGift[player]
+	if p and p.Key == key then pendingGift[player] = nil end
+	if prof and prof.GiftTargets and prof.GiftTargets[key] then
+		prof.GiftTargets[key] = nil
+		prof.GiftRevision = (prof.GiftRevision or 0) + 1
+	end
+end
+
+function Social.PromptPassGift(player, key, pass, target)
+	local prof = profile[player]
+	if not prof or not saveAllowed[player] then return {ok=false, msg="Player data unavailable"} end
+	if pendingGift[player] then return {ok=false, msg="Finish your current gift first"} end
+	local p = { Key=key, TargetUserId=target.UserId, TargetName=target.Name }
+	pendingGift[player] = p
+	prof.GiftTargets = prof.GiftTargets or {}
+	prof.GiftTargets[key] = target.UserId
+	prof.GiftRevision = (prof.GiftRevision or 0) + 1
+	if not savePlayer(player) or not player.Parent or pendingGift[player] ~= p then
+		if pendingGift[player] == p then Social.ClearGiftPrompt(player, key) end
+		return {ok=false, msg="Couldn't save the gift recipient. Please try again."}
+	end
+	local ok = pcall(function() MarketplaceService:PromptProductPurchase(player, pass.GiftProductId) end)
+	if not ok then
+		if pendingGift[player] == p then Social.ClearGiftPrompt(player, key) end
+		return {ok=false, msg="Couldn't open gift checkout. Please try again."}
+	end
+	return {ok=true, msg="Confirm the purchase to gift " .. pass.Name .. " to " .. target.Name}
+end
+
 -- Closing the prompt can release the lock, but only a receipt delivers purchases.
 MarketplaceService.PromptProductPurchaseFinished:Connect(function(uid,id,bought)
 	local player=Players:GetPlayerByUserId(uid)
+	if player and not bought and GIFT_PRODUCTS[id] then
+		Social.ClearGiftPrompt(player, GIFT_PRODUCTS[id])
+		task.spawn(savePlayer, player)
+	end
 	if player and not bought and player:GetAttribute("StarterPending")
 		and id==require(ReplicatedStorage.RobuxStore).StarterPack.ProductId then
 		player:SetAttribute("StarterPending",nil)
@@ -9737,6 +9777,15 @@ function Social.GemPackReceipt(player,receipt,pack)
 	end
 	if not savePlayer(player) then return pending end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- StoreReceipts is cloned on save, restored on join and retained through admin resets.
+-- A pass gift stores its recipient ID so a retry never needs a second prompt.
+function Social.RecordStorePurchase(prof, receipt, recipientId)
+	local spent = receipt.CurrencySpent or 0
+	prof.StoreReceipts[tostring(receipt.PurchaseId)] = recipientId or true
+	prof.RobuxSpent = (prof.RobuxSpent or 0) + spent
+	prof.ProductRobux = (prof.ProductRobux or 0) + spent
 end
 
 -- Store rewards and their receipt IDs share a save. Do not yield between checking
@@ -9772,15 +9821,50 @@ function Social.StoreReceipt(player,receipt,entry,storeConfig)
 		else
 			return pending
 		end
-		local spent=receipt.CurrencySpent or 0
-		prof.StoreReceipts[id]=true
-		prof.RobuxSpent=(prof.RobuxSpent or 0)+spent
-		prof.ProductRobux=(prof.ProductRobux or 0)+spent
+		Social.RecordStorePurchase(prof, receipt)
 		if message then notify(player,message) end
 		if entry.Kind~="Starter" then processPending(plot) end
 	end
 	if not savePlayer(player) then return pending end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- The buyer and recipient have separate saves. Commit the destination with the
+-- buyer's spend first, then set the same permanent entitlement on every retry.
+function Social.DeliverPassGift(player, targetId, giftKey, targetName)
+	local added = false
+	local ok, saved = retry(function()
+		return store:UpdateAsync("User_" .. targetId, function(data)
+			data = data or {}
+			data.Profile = data.Profile or {}
+			local target = data.Profile
+			target.GiftedPasses = target.GiftedPasses or {}
+			added = target.GiftedPasses[giftKey] ~= true
+			target.GiftedPasses[giftKey] = true
+			return data, { targetId }
+		end)
+	end)
+	if not ok or not saved or not saved.Profile.GiftedPasses[giftKey] then return false end
+
+	local pass = PASS_BY_KEY[giftKey]
+	local target = Players:GetPlayerByUserId(targetId)
+	local prof = target and profile[target]
+	if prof and saveAllowed[target] and not prof.GiftedPasses[giftKey] then
+		prof.GiftedPasses[giftKey] = true
+		if giftKey == "VIP" then checkVipGem(target) end
+		if plotOf[target] then refreshSign(plotOf[target]) end
+		if target == player then
+			notify(player, "Couldn't find who the gift was for, so you got " .. pass.Name .. " yourself")
+		else
+			notify(target, player.Name .. " gifted you " .. pass.Name .. "!")
+		end
+	end
+	if added and player.Parent and targetId ~= player.UserId then
+		local name = targetName or (target and target.Name) or tostring(targetId)
+		notify(player, "You gifted " .. pass.Name .. " to " .. name .. "!")
+		announceEvent:FireAllClients(player.Name, pass.Name .. " to " .. name, "Gift")
+	end
+	return true
 end
 
 function Social.ProcessProduct(receipt)
@@ -9853,94 +9937,53 @@ function Social.ProcessProduct(receipt)
 		if packEntry then return Social.StoreReceipt(player,receipt,packEntry,storeConfig) end
 	end
 
-	-- Count Robux spent for the Top Donators board, only once the purchase is granted.
-	-- (Counting before delivery counted retried receipts twice.)
-	local function granted()
-		local prof = profile[player]
-		if prof then
-			prof.RobuxSpent = (prof.RobuxSpent or 0) + (receipt.CurrencySpent or 0)
-			-- products only (not gamepasses): counts toward the Donator title
-			prof.ProductRobux = (prof.ProductRobux or 0) + (receipt.CurrencySpent or 0)
+	-- A failed write keeps the applied reward and ID together in memory. A
+	-- redelivery (including after a rejoin) retries persistence, never the reward.
+	local pending = Enum.ProductPurchaseDecision.NotProcessedYet
+	local prof = profile[player]
+	if not prof or not saveAllowed[player] or not receipt.PurchaseId then return pending end
+	local id = tostring(receipt.PurchaseId)
+	prof.StoreReceipts = prof.StoreReceipts or {}
+	local giftKey = GIFT_PRODUCTS[receipt.ProductId]
+	local function commit(targetId, targetName)
+		if not prof.StoreReceipts[id] then
+			Social.RecordStorePurchase(prof, receipt, targetId)
+		end
+		if not savePlayer(player) then return pending end
+		if giftKey and not Social.DeliverPassGift(player, prof.StoreReceipts[id], giftKey, targetName) then
+			return pending
 		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
+	if prof.StoreReceipts[id] then return commit() end
 
 	-- Summons bought with Robux (Crate Rain and server boosts)
 	local boughtSummon = CashShop.summonProducts[receipt.ProductId]
 	if boughtSummon then
 		CashShop.grantSummon(player, boughtSummon)
-		return granted()
+		return commit()
 	end
 
 	-- Cash Shop crates bought with Robux
 	local crateIndex = CashShop.products[receipt.ProductId]
 	if crateIndex then
-		if not saveAllowed[player] or not profile[player] then return Enum.ProductPurchaseDecision.NotProcessedYet end
-		if CashShop.grantRobux(player, crateIndex) then
-			task.spawn(savePlayer,player)
-			return granted()
-		end
-		return Enum.ProductPurchaseDecision.NotProcessedYet
+		if not CashShop.grantRobux(player, crateIndex) then return pending end
+		return commit()
 	end
 
 	-- Gifts: give a gamepass's perks to another player
-	local giftKey = GIFT_PRODUCTS[receipt.ProductId]
 	if giftKey then
-		local pass = PASS_BY_KEY[giftKey]
 		local p = pendingGift[player]
-		pendingGift[player] = nil
-		if p and p.Key == giftKey then
-			local target = Players:GetPlayerByUserId(p.TargetUserId)
-			if target and profile[target] then
-				profile[target].GiftedPasses[giftKey] = true
-				if giftKey == "VIP" then
-					checkVipGem(target)
-				end
-				if plotOf[target] then
-					refreshSign(plotOf[target])
-				end
-				notify(target, player.Name .. " gifted you " .. pass.Name .. "!")
-				task.spawn(savePlayer, target)
-			else
-				-- They left: write it straight into their save
-				local ok = pcall(function()
-					store:UpdateAsync("User_" .. p.TargetUserId, function(data)
-						data = data or {}
-						data.Profile = data.Profile or {}
-						data.Profile.GiftedPasses = data.Profile.GiftedPasses or {}
-						data.Profile.GiftedPasses[giftKey] = true
-						return data, { p.TargetUserId }
-					end)
-				end)
-				if not ok then
-					pendingGift[player] = p
-					return Enum.ProductPurchaseDecision.NotProcessedYet
-				end
-			end
-			notify(player, "You gifted " .. pass.Name .. " to " .. p.TargetName .. "!")
-			announceEvent:FireAllClients(player.Name, pass.Name .. " to " .. p.TargetName, "Gift")
-		else
-			-- We don't know who it was for: the buyer gets it instead of losing their Robux
-			local prof = profile[player]
-			if not prof then
-				return Enum.ProductPurchaseDecision.NotProcessedYet
-			end
-			prof.GiftedPasses[giftKey] = true
-			if giftKey == "VIP" then
-				checkVipGem(player)
-			end
-			notify(player, "Couldn't find who the gift was for, so you got " .. pass.Name .. " yourself")
-		end
-		task.spawn(savePlayer, player)
-		return granted()
+		local targetId = prof.GiftTargets and prof.GiftTargets[giftKey]
+		if p and p.Key == giftKey then targetId = p.TargetUserId end
+		Social.ClearGiftPrompt(player, giftKey)
+		if targetId then return commit(targetId, p and p.Key == giftKey and p.TargetName) end
+		-- Preserve the existing fallback for purchases with no known recipient.
+		return commit(player.UserId)
 	end
 
 	-- Instant Unbox and Re-spin
 	if SNOW.InstantTier(receipt.ProductId) then
-		local prof = profile[player]
-		if not prof then
-			return Enum.ProductPurchaseDecision.NotProcessedYet
-		end
 		local p = pendingInstant[player]
 		if p and p.ProductId == receipt.ProductId then pendingInstant[player]=nil else p=nil end
 		local state = p and p.Plot.Owner == player and p.Plot.Benches[p.Slot]
@@ -9954,32 +9997,21 @@ function Social.ProcessProduct(receipt)
 			prof.InstantTiers[price]=(prof.InstantTiers[price] or 0)+1
 			notify(player,"Instant Unbox saved for your next "..price.." R$ timer")
 		end
-		task.spawn(savePlayer, player)
-		return granted()
+		return commit()
 	end
 	if RESPIN_PRODUCT_ID ~= 0 and receipt.ProductId == RESPIN_PRODUCT_ID then
-		local prof = profile[player]
-		if not prof then
-			return Enum.ProductPurchaseDecision.NotProcessedYet
-		end
 		prof.ExtraSpins = (prof.ExtraSpins or 0) + 1
 		shopEvent:FireClient(player, "SpinRefresh", spinInfo(player))
-		task.spawn(savePlayer, player)
-		return granted()
+		return commit()
 	end
 
 	-- Robux stash slot (#4)
 	if Social.STASH_PRODUCT_ID ~= 0 and receipt.ProductId == Social.STASH_PRODUCT_ID then
-		local prof = profile[player]
-		if not prof then
-			return Enum.ProductPurchaseDecision.NotProcessedYet
-		end
 		prof.StashRobux = true
 		local plot = plotOf[player]
 		if plot and plot.UpdateStash then plot.UpdateStash() end
 		notify(player, "Stash slot unlocked!")
-		task.spawn(savePlayer, player)
-		return granted()
+		return commit()
 	end
 
 	-- Robux upgrades
@@ -10000,8 +10032,7 @@ function Social.ProcessProduct(receipt)
 			saved.Upgrades[upgrade] = true
 			savedPlot[player] = saved
 		end
-		task.spawn(savePlayer, player)
-		return granted()
+		return commit()
 	end
 
 	-- Instant steals
@@ -10025,13 +10056,21 @@ function Social.ProcessProduct(receipt)
 	else
 		task.spawn(savePlayer, p.Plot.Owner)
 	end
-	task.spawn(savePlayer, player)
-	return granted()
+	return commit()
 end
 
 ------------------------------------------------------------------
+-- A second callback can arrive while a grant or its DataStore write is yielding.
+-- Leave it pending. The persisted receipt handles later callbacks and rejoins.
+local processingReceipts = {}
 MarketplaceService.ProcessReceipt = function(receipt)
+	local id = receipt.PurchaseId and tostring(receipt.PurchaseId)
+	if not id or id == "" or processingReceipts[id] then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	processingReceipts[id] = true
 	local ok,decision=pcall(Social.ProcessProduct,receipt)
+	processingReceipts[id] = nil
 	if receipt.PurchaseId and receipt.ProductId~=SNOW.AdProduct then
 		local status=not ok and "Error" or decision==Enum.ProductPurchaseDecision.PurchaseGranted and "Granted" or "Pending"
 		Social.LogPurchase(receipt.PlayerId,{key=tostring(receipt.PurchaseId),product=receipt.ProductId,

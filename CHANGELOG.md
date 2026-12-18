@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18
+
+- Cash Shop crates, summons, pass gifts, Instant Unbox, respins, stash slots, upgrades and Instant Steals now record the receipt ID and both spending counters before the buyer save. Failed saves stay pending. Duplicate callbacks in the same server and retries with recorded IDs skip the buyer reward.
+- Gift checkout now saves the recipient first. Retries reuse the saved destination and confirm the recipient's permanent pass before acknowledging delivery.
+- Added mock receipt tests for interrupted saves, rejoining and gift delivery. Updated the Starter Pack test to call the current Store receipt handler.
+
 ## 2026-12-17
 
 - Removed the Blood Moon Robux summon. Events can no longer be bought and still start on the normal event timer.

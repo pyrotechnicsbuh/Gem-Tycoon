@@ -21,16 +21,17 @@ local prompts=0
 local MarketplaceService={PromptProductPurchase=function()prompts+=1 end}
 local function canBuyPaidRandom()return true end
 local prof={PendingCrates={}}
-profile[player]=prof plotOf[player]={}
-]]..part("function Social.GrantStarter","-- Closing the prompt")..part("function Social.ParseGift(input)","Social.ApplyGift=grant")..[[
+profile[player]=prof plotOf[player]={Owner=player}
+]]..part("function Social.GrantStarter","-- Closing the prompt")
+..part("function Social.RecordStorePurchase","function Social.DeliverPassGift")
+..part("function Social.ParseGift(input)","Social.ApplyGift=grant")..[[
 local function prompt()
  local action="PromptStarter"
 ]]..part('if action == "PromptStarter"','if action == "StoreState"')..[[
 end
 local function receipt()
- local entry={Kind="Starter"}
-]]..part('if entry.Kind == "Starter" then','elseif entry.Kind == "Cash" then')..[[
- end
+ local entry={Kind="Starter",Item=item}
+ return Social.StoreReceipt(player,{PurchaseId="mock",CurrencySpent=item.Price},entry,{})
 end
 local gift=Social.ParseGift("/starterpack")
 assert(gift.kind=="starterpack")
@@ -41,6 +42,7 @@ assert(not grant(player,prof,gift,true))
 assert(receipt()==Enum.ProductPurchaseDecision.NotProcessedYet)
 saved=true
 assert(receipt()==Enum.ProductPurchaseDecision.PurchaseGranted)
+assert(prof.RobuxSpent==item.Price and prof.ProductRobux==item.Price)
 assert(not prompt().ok)
 local ok,msg=grant(player,prof,gift,true)
 assert(ok and msg and prof.StarterBought and player.StarterOwned)
