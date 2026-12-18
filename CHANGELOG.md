@@ -2,6 +2,10 @@
 
 ## 2026-12-18
 
+- Added title filters, equipped-first sorting and small equipped title perks. Raised the Mutation Totem price to 2,000 Gems.
+- Updated the first-time guide to target free crates, recover after respawn and finish when the owner collects cash at the pad.
+- Added green mountain ridges and reserved the snowcaps for Christmas. Crystals stay year-round.
+
 - Added ten Base Shop cosmetics, category and currency filters, Owned and Unlocked views, and an empty-state reset. Removed Luxury badges and borders.
 - Added one Christmas Present for the first successful Rare-or-better gem gift during Christmas, a private Nice List message and an admin status check.
 

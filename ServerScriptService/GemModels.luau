@@ -1826,12 +1826,12 @@ function GemModels.Landscape(world)
 		local h=height or .05
 		tile(name,CF(0,y-h/2,0)*ANG(0,0,DEG(90)),V(h,r*2,r*2),color,mat,"disc")
 	end
-	local function peak(cf,w,h,color,material)
+	local function peak(cf,w,h,color,material,name)
 		for _,q in ipairs(QUADS) do
-			tile("Peak",cf*CF(q[1]*w/4,h/2,q[2]*w/4)*ANG(0,DEG(q[3]),0),V(w/2,h,w/2),color,material,"peak")
+			tile(name or "Peak",cf*CF(q[1]*w/4,h/2,q[2]*w/4)*ANG(0,DEG(q[3]),0),V(w/2,h,w/2),color,material,"peak")
 		end
 	end
-	-- Raised cliffs, shallow turquoise water and distant snowy gem peaks.
+	-- Overlapping ridges break up the skyline. Only Christmas covers the summits.
 	disc("Sea",1020,-16,rgb(42,136,188),M.SmoothPlastic,2)
 	disc("Lagoon",343,-15.7,rgb(47,183,199))
 	disc("Shallows",279,-15.45,rgb(106,220,218))
@@ -1843,8 +1843,9 @@ function GemModels.Landscape(world)
 		tile("Shore",cliff,V(86,12,16),rgb(102,127,148),M.Rock)
 		local mountain=az*CF(0,-20,-rng:NextInteger(408,570))*ANG(0,rng:NextNumber(),0)
 		local w,h=rng:NextInteger(122,224),rng:NextInteger(70,154)
-		peak(mountain,w,h,i%2==0 and rgb(117,151,190) or rgb(94,127,164),M.Slate)
-		peak(mountain*CF(0,h*.68,0),w*.335,h*.335,rgb(224,243,255),M.Snow)
+		peak(mountain,w,h,i%2==0 and rgb(61,131,112) or rgb(56,112,108),M.Grass)
+		peak(mountain*CF(w*.29,0,w*.15)*ANG(0,.52,0),w*.82,h*.63,rgb(72,141,111),M.Grass)
+		peak(mountain*CF(0,h*.68,0),w*.335,h*.335,rgb(99,114,128),M.Slate,"Summit")
 	end
 	local gold=rgb(255,215,119)
 	local slate=rgb(52,68,101)
@@ -1879,6 +1880,17 @@ function GemModels.Landscape(world)
 	tile("Diamond",CF(0,.72,0)*ANG(0,DEG(45),0),V(4.2,.06,4.2),rgb(126,251,242))
 	group.Parent=world
 	return group
+end
+
+function GemModels.WinterPeaks(world,active)
+	local scenery=world:FindFirstChild("IslandScenery")
+	if not scenery then return end
+	for _,p in ipairs(scenery:GetChildren()) do
+		if p.Name=="Summit" then
+			p.Color=active and rgb(224,243,255) or rgb(99,114,128)
+			p.Material=active and M.Snow or M.Slate
+		end
+	end
 end
 
 -- Lightweight anchored scenery. Only the elf's prompt anchor is interactive.

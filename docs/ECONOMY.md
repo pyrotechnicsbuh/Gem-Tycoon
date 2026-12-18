@@ -1,5 +1,11 @@
 # Economy reference
 
+## Titles and gear
+
+The Mutation Totem costs 2,000 Gems and still gives 1.5× mutation chance for ten minutes. The equipped title can add a small server-side bonus. Only one owned title can apply. Cash perks affect plot earnings, including offline earnings, and are excluded from shop pricing and reward purchase calculations. Mutation perks multiply eligible roll rates, including the totem. The odds display uses the same multiplier. WalkSpeed applies after coils and yields to carry, trap and stun speeds.
+
+Donator, admin-only titles and new direct admin grants are cosmetic. Older profiles have no grant history for otherwise earnable titles. The title menu omits perk descriptions. Run tests/title-perks.luau in Edit for isolated checks.
+
 ## Base Shop
 
 All ten additions are permanent cosmetics with no prestige requirement. Buying still requires a market visit. Equipping owned items is free.

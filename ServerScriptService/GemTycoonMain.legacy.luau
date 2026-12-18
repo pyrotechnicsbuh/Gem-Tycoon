@@ -2443,6 +2443,25 @@ local function luckFor(player,maximum)
 	return maximum and luck or math.min(luck,prof and prof.LuckCap or luck)
 end
 
+-- Kept off the replicated title catalog. Only one owned title can be active.
+do
+	local perks={
+		Apprentice={cash=.0025}, Miner={cash=.005}, Veteran={cash=.0075}, Legend={cash=.0125},
+		VIP={cash=.015}, Rich={cash=.0075}, Tycoon={cash=.01}, GemMogul={cash=.0125},
+		Collector={cash=.01}, Loyal={cash=.005}, OnTheGrind={cash=.015},
+		Ninja={speed=2}, Friendly={speed=1}, Snowy={speed=1},
+		RareHunter={mutation=.005}, Secret={mutation=.004}, BloodMoon={mutation=.0025},
+		HighNoon={mutation=.003}, ChristmasMiracle={mutation=.004}, Xmas2026={cash=.0025},
+	}
+	function titleHooks.bonus(player,stat)
+		local p=profile[player]
+		local id=p and p.EquippedTitle
+		local perk=perks[id]
+		if not perk or not p.Titles or not p.Titles[id] or (p.AdminTitles and p.AdminTitles[id]) then return 0 end
+		return perk[stat] or 0
+	end
+end
+
 local function mutationMultFor(player)
 	local mult = ownsPass(player, "MutationKing") and MUTATION_KING_MULT or 1
 	local prof = profile[player]
@@ -2453,7 +2472,7 @@ local function mutationMultFor(player)
 		mult *= require(ReplicatedStorage.RobuxStore).PotionMutation -- Mutation Potion (Robux Store)
 	end
 	if (Social.ServerMutationUntil or 0) > os.time() then mult *= 2 end
-	return mult
+	return mult*(1+titleHooks.bonus(player,"mutation"))
 end
 
 -- Each base's door is in collision group "Door<N>". Every player's character gets its own
@@ -2590,7 +2609,7 @@ do
 	end
 end
 
-local function plotIncome(plot)
+local function plotIncome(plot,excludeTitle)
 	local total = 0
 	for i = 1, plot.Stands do
 		local gem = plot.StandGems[i]
@@ -2604,6 +2623,7 @@ local function plotIncome(plot)
 	if plot.Owner then
 		-- Friends boost: +5% per friend in the server, up to +25%
 		total *= 1 + math.min(0.25, 0.05 * (Social.Friends[plot.Owner] or 0))
+		if not excludeTitle then total *= 1+titleHooks.bonus(plot.Owner,"cash") end
 	end
 	if SNOW.Grave.Active then
 		total *= SNOW.Grave.CashMult -- Graveyard admin event
@@ -4847,6 +4867,11 @@ local function buildPlot(index)
 		plot.PadTransfer += amount
 		cash.Value += amount
 		plot.Stored -= amount
+		local prof=profile[player]
+		if prof and not prof.TutorialDone then
+			prof.TutorialDone=true
+			player:SetAttribute("TutorialDone",true)
+		end
 		questProgress(player, "Collect", amount)
 		playSound(collectPad, SOUNDS.Collect, 0.7)
 		refreshSign(plot)
@@ -4987,7 +5012,7 @@ do
 		{ Id = "Cloak", Name = "Invisibility Cloak", Desc = "Click: invisible for 6s (10s cooldown). Breaks if you grab loot. Lasts until you leave", Price = 15000, Currency = "Cash", Prestige = 0, Color = Color3.fromRGB(200, 220, 255) },
 		{ Id = "MidasHand", Name = "Bluesteel Hand", Desc = "An upgraded bat: swings just like it, but knocks players further (they drop what they carry). Lasts until you leave", Price = 75000, Currency = "Cash", Prestige = 0, Color = Color3.fromRGB(120, 170, 220) },
 		-- Gem items go below the Cash ones
-		{ Id = "Totem", Name = "Mutation Totem", Desc = "Click inside your base: 1.5x mutation chance for 10 min. Used up", Price = 250, Currency = "Gems", Prestige = 0, Consumable = true, Color = Color3.fromRGB(255, 120, 220) },
+		{ Id = "Totem", Name = "Mutation Totem", Desc = "Click inside your base: 1.5x mutation chance for 10 min. Used up", Price = 2000, Currency = "Gems", Prestige = 0, Consumable = true, Color = Color3.fromRGB(255, 120, 220) },
 	}
 	local function priceOf(player, g)
 		return g.Price
@@ -4997,7 +5022,15 @@ do
 	Social.GearById = BY_ID
 	local SPEED = { SpeedCoil = 1.5, FusionCoil = 1.5 }
 	local LOWGRAV = { GravityCoil = 0.65, FusionCoil = 0.6 } -- share of gravity cancelled
-	local BASE_SPEED = 16
+	local BASE_SPEED = NORMAL_WALKSPEED
+	local lastSpeed=setmetatable({},{__mode="k"})
+	local function updateSpeed(player,hum,id)
+		-- Never replace a carry, steal, trap or stun speed.
+		if hum.WalkSpeed~=BASE_SPEED and hum.WalkSpeed~=lastSpeed[hum] then return end
+		local speed=BASE_SPEED*(SPEED[id] or 1)+titleHooks.bonus(player,"speed")
+		if hum.WalkSpeed~=speed then hum.WalkSpeed=speed end
+		lastSpeed[hum]=speed
+	end
 
 	local function owned(prof, id)
 		prof.Gear = prof.Gear or {}
@@ -5279,12 +5312,7 @@ do
 					local held = char:FindFirstChildOfClass("Tool")
 					local id = held and held:GetAttribute("GearId")
 					-- speed (only touches the normal speed, so carrying slowdowns still work)
-					local fast = BASE_SPEED * (SPEED[id] or 1)
-					if SPEED[id] and hum.WalkSpeed == BASE_SPEED then
-						hum.WalkSpeed = fast
-					elseif not SPEED[id] and hum.WalkSpeed == BASE_SPEED * 1.5 then
-						hum.WalkSpeed = BASE_SPEED
-					end
+					updateSpeed(player,hum,id)
 					-- low gravity
 					local force = root:FindFirstChild("GearLowGravity")
 					if LOWGRAV[id] then
@@ -5576,6 +5604,7 @@ local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewa
 	local r = RARITIES[rarity]
 	local price = (free == true and 0) or math.floor((r.Price or 0) * (type(free) == "number" and free or 1))
 	local crate = makeCratePart(rarity, nil)
+	crate:SetAttribute("PickupPrice",price)
 	crate.CFrame = CFrame.new(position)
 	crate.Anchored = false
 	crate.CollisionGroup = "Crates"
@@ -7288,7 +7317,7 @@ end
 local function incomeOf(player)
 	local plot = plotOf[player]
 	local prof = profile[player]
-	return math.max(plot and plotIncome(plot) or 0, prof and prof.PriceIncome or 0)
+	return math.max(plot and plotIncome(plot,true) or 0, prof and prof.PriceIncome or 0)
 end
 local function boostPrice(player, boost)
 	if boost.FixedPrice then return boost.FixedPrice end
@@ -7725,11 +7754,15 @@ local function equipTitle(player, id)
 	player:SetAttribute("Title", id)
 end
 
-local function unlockTitle(player, id, quiet)
+local function unlockTitle(player, id, quiet, adminGrant)
 	local prof = profile[player]
 	if not prof or not saveAllowed[player] or hasTitle(player, id) then return end
 	prof.Titles = prof.Titles or {}
 	prof.Titles[id] = true
+	if adminGrant then
+		prof.AdminTitles=prof.AdminTitles or {}
+		prof.AdminTitles[id]=true
+	end
 	local t = TITLE_BY_ID[id]
 	if not quiet then
 		notify(player, "New title unlocked: " .. t.Text .. "! Equip it in Menu > Titles")
@@ -9207,7 +9240,7 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 		for _, t in ipairs(titleHooks.TITLES) do
 			local owned = titleHooks.hasTitle(player, t.Id)
 			if owned or not t.Secret then
-				table.insert(list, { Id = t.Id, Text = t.Text, Style = t.Style, Color = t.Color, How = t.How, Owned = owned, Price = t.Price })
+				table.insert(list, { Id = t.Id, Text = t.Text, Style = t.Style, Color = t.Color, How = t.How, Owned = owned, Price = t.Price, Event=t.Event })
 			end
 		end
 		return { ok = true, titles = list, equipped = prof and prof.EquippedTitle, playtime = prof and prof.Playtime or 0 }
@@ -9237,15 +9270,6 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 			return { ok = false, message = "You don't have that title yet" }
 		end
 		titleHooks.equipTitle(player, itemId)
-		return { ok = true }
-	end
-
-	if action == "TutorialDone" then
-		local prof = profile[player]
-		if prof then
-			prof.TutorialDone = true
-			player:SetAttribute("TutorialDone", true)
-		end
 		return { ok = true }
 	end
 
@@ -9769,7 +9793,7 @@ do
 		table.insert(prof.PendingCrates,x.Tier)
 		prof.Boosts=prof.Boosts or {}
 		prof.Boosts.XmasLuck=math.max(os.time(),prof.Boosts.XmasLuck or 0)+reward.LuckSeconds
-		titleHooks.unlock(player,"Xmas2026",true)
+		titleHooks.unlock(player,"Xmas2026",true,adminGrant)
 		return persist(player,prof,"+500 Gems, Christmas Present, 15m 2x Luck and XMAS 2026 title!")
 	end
 	-- Called only after a player-to-player backpack transfer succeeds.
@@ -9822,6 +9846,7 @@ do
 		local active=x.active()
 		if active==(folder~=nil) then return end
 		workspace:SetAttribute("Christmas2026",active)
+		require(script.Parent.GemModels).WinterPeaks(world,active)
 		if not SNOW.HN.Active and not SNOW.Grave.Active then x.paint() end
 		if not active then folder:Destroy() folder=nil return end
 		folder=Instance.new("Folder")
@@ -10001,7 +10026,7 @@ function Social.StoreReceipt(player,receipt,entry,storeConfig)
 		elseif entry.Kind=="Cash" then
 			local cash=getStat(player,"Cash")
 			if not cash then return pending end
-			local income=math.max(plotIncome(plot),prof.PriceIncome or 0)
+			local income=math.max(plotIncome(plot,true),prof.PriceIncome or 0)
 			local amount=math.max(item.Min,math.floor(income*item.IncomeMinutes*60))
 			message=item.Name..": +$"..formatNumber(amount)
 			cash.Value+=amount
@@ -10451,7 +10476,7 @@ do
 				for _,pool in ipairs(list) do for _,id in ipairs(pool) do prof.Found[id]=true end end
 			end
 		elseif g.kind=="title" then
-			if not prof.Titles[g.id] then titleHooks.unlock(player,g.id,true) end
+			if not prof.Titles[g.id] then titleHooks.unlock(player,g.id,true,true) end
 		elseif g.kind=="pass" then
 			prof.AdminPasses=prof.AdminPasses or {}
 			for k in pairs(PASS_BY_KEY) do if k==g.id or g.id=="all" then prof.AdminPasses[k]=true end end
@@ -10976,7 +11001,7 @@ local function runAdminCommand(admin, message)
 			if prof.Titles[found.Id] then
 				result = "Already has the " .. found.Text .. " title"
 			else
-				titleHooks.unlock(player, found.Id) -- just unlocks + notifies; they equip it themselves
+				titleHooks.unlock(player,found.Id,false,true)
 				result = "Gave the " .. found.Text .. " title"
 			end
 		else

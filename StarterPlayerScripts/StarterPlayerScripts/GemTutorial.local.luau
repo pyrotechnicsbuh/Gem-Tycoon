@@ -10,10 +10,8 @@
 ]]
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
-local shopFunction = ReplicatedStorage:WaitForChild("ShopFunction")
 local world = workspace:WaitForChild("GemTycoon")
 
 -- Wait until the server says whether we've done the tutorial
@@ -39,6 +37,7 @@ hint.BackgroundTransparency = 0.15
 hint.TextColor3 = Color3.fromRGB(255, 210, 80)
 hint.Font = Enum.Font.GothamBlack
 hint.TextScaled = true
+hint.TextWrapped = true
 hint.Text = ""
 hint.Parent = gui
 local corner = Instance.new("UICorner")
@@ -67,6 +66,7 @@ beam.TextureMode = Enum.TextureMode.Static
 beam.TextureLength = 3
 local fromAttachment = Instance.new("Attachment")
 local toAttachment = Instance.new("Attachment")
+toAttachment.Parent=workspace.Terrain
 beam.Attachment0 = fromAttachment
 beam.Attachment1 = toAttachment
 
@@ -77,9 +77,13 @@ local function pointAt(part)
 		beam.Parent = nil
 		return
 	end
-	fromAttachment.Parent = root
-	toAttachment.Parent = part
-	beam.Parent = root
+	if fromAttachment.Parent~=root then
+		fromAttachment:Destroy()
+		fromAttachment=Instance.new("Attachment",root)
+		beam.Attachment0=fromAttachment
+	end
+	toAttachment.WorldPosition=part.Position
+	beam.Parent=workspace.Terrain
 end
 
 local function myPlot()
@@ -92,7 +96,7 @@ local function nearestCrate()
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local best, bestDistance = nil, math.huge
 	for _, crate in ipairs(world:WaitForChild("Crates"):GetChildren()) do
-		if root then
+		if root and crate:IsA("BasePart") and not crate:GetAttribute("Taken") and crate:GetAttribute("PickupPrice")==0 then
 			local d = (crate.Position - root.Position).Magnitude
 			if d < bestDistance then
 				best, bestDistance = crate, d
@@ -111,34 +115,30 @@ local function hasGemOnStand(plot)
 	return false
 end
 
-local cash = player:WaitForChild("Stats"):WaitForChild("Cash")
-local lastCash = cash.Value
-local done = false
-
-while not done do
+while not player:GetAttribute("TutorialDone") do
 	local plot = myPlot()
 	local character = player.Character
 	if plot and character then
-		local carryingCrate = character:FindFirstChild("Crate") ~= nil
+		local carryingCrate = player:GetAttribute("CrateCarryMode") ~= nil
 		local benchCrate = plot:FindFirstChild("BenchCrate")
 		if hasGemOnStand(plot) then
-			hint.Text = "Your gem earns cash every second! Collect it on the yellow pad"
+			hint.Text = "4/4  Walk onto the yellow pad to collect your gem's earnings"
 			pointAt(plot:FindFirstChild("CollectPad"))
-			if cash.Value > lastCash then
-				done = true
-			end
 		elseif benchCrate then
-			hint.Text = "Unboxing... when it says READY, hold E on the workbench to open it"
-			pointAt(plot:FindFirstChild("Workbench1"))
+			hint.Text = "3/4  When it says READY, hold ‘Open crate’ at your workbench"
+			pointAt(benchCrate)
 		elseif carryingCrate then
-			hint.Text = "Take the crate to your workbench and hold E"
+			hint.Text = "2/4  Take the crate to your workbench and hold Place crate"
 			pointAt(plot:FindFirstChild("Workbench1"))
 		else
-			hint.Text = "Grab a crate in the plaza (walk up to it and hold E)"
-			pointAt(nearestCrate())
+			local crate=nearestCrate()
+			hint.Text = crate and "1/4  Follow the line to a free crate and hold Pick up" or "1/4  Wait for a free crate to drop in the plaza"
+			pointAt(crate)
 		end
+	else
+		beam.Parent=nil
+		hint.Text=""
 	end
-	lastCash = cash.Value
 	task.wait(0.5)
 end
 
@@ -149,7 +149,4 @@ toAttachment:Destroy()
 hint.Text = "You've got it! Upgrade your base, prestige, and watch out for thieves"
 task.delay(6, function()
 	gui:Destroy()
-end)
-pcall(function()
-	shopFunction:InvokeServer("TutorialDone")
 end)

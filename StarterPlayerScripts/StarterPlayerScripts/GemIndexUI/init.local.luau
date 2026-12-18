@@ -2370,11 +2370,17 @@ do
 	info.TextSize = 17
 	info.Parent = titlePage
 	M.banner(titlePage,header,info,Color3.fromHex("AA64FA"))
+	local filters=Instance.new("Frame")
+	filters.Name="TitleFilters"
+	filters.BackgroundTransparency=1
+	filters.Position=UDim2.fromOffset(16,134)
+	filters.Size=UDim2.new(1,-26,0,34)
+	filters.Parent=titlePage
 
 	local grid = Instance.new("ScrollingFrame")
 	grid.AnchorPoint = Vector2.new(0.5, 0)
-	grid.Position = UDim2.new(0.5, 0, 0, 138)
-	grid.Size = UDim2.new(0.92, 0, 1, -150)
+	grid.Position = UDim2.new(0.5, 0, 0, 178)
+	grid.Size = UDim2.new(1,-32,1,-190)
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.ScrollBarThickness = 5
@@ -2382,10 +2388,15 @@ do
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = titlePage
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.new(0.32, 0, 0, 110)
-	layout.CellPadding = UDim2.new(0.02, 0, 0, 12)
+	layout.CellPadding = UDim2.fromOffset(10,10)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
+	local function resizeTitles()
+		local columns=math.clamp(math.floor(grid.AbsoluteSize.X/224),1,3)
+		layout.CellSize=UDim2.new(1/columns,-10,0,128)
+	end
+	grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeTitles)
+	resizeTitles()
 
 	local function seq(...)
 		local colors = { ... }
@@ -2430,21 +2441,48 @@ do
 		refreshTitles()
 	end
 
-	refreshTitles = function()
-		local ok, result = pcall(function()
-			return shopFunction:InvokeServer("Titles")
-		end)
-		if not ok or not result or not result.ok then return end
+	local selected,buttons,cache="All",{},nil
+	local function drawTitles(result)
+		for key,b in pairs(buttons) do
+			b.BackgroundColor3=selected==key and GOLD or Color3.fromHex("372E48")
+			b.TextColor3=selected==key and DARK or Color3.fromHex("F3ECFF")
+		end
+		if not result then return end
 		for _, child in ipairs(grid:GetChildren()) do
 			if child:IsA("GuiObject") then child:Destroy() end
 		end
 		local hours = math.floor((result.playtime or 0) / 3600)
 		local minutes = math.floor((result.playtime or 0) % 3600 / 60)
-		info.Text = "Playtime: " .. hours .. "h " .. minutes .. "m   |   Your title shows above your head"
-
-		for i, t in ipairs(result.titles) do
+		local shown,owned={},0
+		for _,t in ipairs(result.titles) do
+			if t.Owned then owned+=1 end
+			if selected=="All" or (selected=="Owned" and t.Owned) or (selected=="Locked" and not t.Owned)
+				or (selected=="Events" and t.Event) or (selected=="Shop" and t.Price) then
+				table.insert(shown,t)
+			end
+		end
+		table.sort(shown,function(a,b)
+			local function rank(t) return t.Id==result.equipped and 0 or t.Owned and 1 or 2 end
+			if rank(a)~=rank(b) then return rank(a)<rank(b) end
+			if a.Price and b.Price and selected=="Shop" then return a.Price<b.Price end
+			return a.Text<b.Text
+		end)
+		info.Text=owned.."/"..#result.titles.." owned   •   "..hours.."h "..minutes.."m played"
+		if #shown==0 then
+			local empty=Instance.new("TextButton")
+			empty.BackgroundColor3=Color3.fromHex("30263D")
+			empty.TextColor3=GOLD
+			empty.Text="No matches. Show all"
+			empty.Font=Enum.Font.GothamBold
+			M.fit(empty,16)
+			corner(empty,10)
+			empty.Parent=grid
+			empty.Activated:Connect(function() selected="All" drawTitles(cache) end)
+		end
+		for i, t in ipairs(shown) do
 			local equipped = result.equipped == t.Id
 			local card = Instance.new("Frame")
+			card.Name=t.Id
 			card.LayoutOrder = i
 			card.BackgroundColor3 = equipped and Color3.fromRGB(50, 45, 25) or Color3.fromRGB(35, 32, 42)
 			card.Parent = grid
@@ -2484,7 +2522,7 @@ do
 
 			local how = Instance.new("TextLabel")
 			how.Position = UDim2.fromOffset(10, 40)
-			how.Size = UDim2.new(1, -20, 0, 30)
+			how.Size = UDim2.new(1, -20, 0, 40)
 			how.BackgroundTransparency = 1
 			how.Text = t.How
 			how.TextColor3 = Color3.fromRGB(175, 175, 185)
@@ -2499,7 +2537,8 @@ do
 			local button = Instance.new("TextButton")
 			button.AnchorPoint = Vector2.new(0.5, 1)
 			button.Position = UDim2.new(0.5, 0, 1, -8)
-			button.Size = UDim2.new(0.6, 0, 0, 26)
+			button.Size = UDim2.new(0.74, 0, 0, 34)
+			M.fit(button,15)
 			button.Font = Enum.Font.GothamBlack
 			button.TextSize = 15
 			button.Parent = card
@@ -2539,6 +2578,35 @@ do
 				button.TextColor3 = Color3.fromRGB(140, 140, 150)
 			end
 		end
+	end
+
+	local choices={"All","Owned","Locked","Events","Shop"}
+	for i,key in ipairs(choices) do
+		local b=Instance.new("TextButton")
+		b.Name=key
+		b.Text=key
+		b.Font=Enum.Font.GothamBold
+		b.Position=UDim2.fromScale((i-1)/#choices,0)
+		b.Size=UDim2.new(1/#choices,-6,1,0)
+		b.Parent=filters
+		corner(b,8)
+		M.fit(b,15)
+		buttons[key]=b
+		b.Activated:Connect(function()
+			selected=key
+			grid.CanvasPosition=Vector2.zero
+			drawTitles(cache)
+		end)
+	end
+	drawTitles(nil)
+	local version=0
+	refreshTitles=function()
+		version+=1
+		local request=version
+		local ok,result=pcall(function() return shopFunction:InvokeServer("Titles") end)
+		if request~=version or not ok or not result or not result.ok then return end
+		cache=result
+		drawTitles(result)
 	end
 
 	-- reload when the tab is shown, when the Menu is reopened on it, and when a title unlocks
