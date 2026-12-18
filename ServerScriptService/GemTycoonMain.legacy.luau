@@ -163,7 +163,7 @@ local RARITIES = {
 	{ Name = "Divine", Color = Color3.fromRGB(255, 230, 150), Weight = 0, UnboxTime = 3600, GemReward = 30000, Price = 5000000000, Glow = true },
 	{ Name="Collector’s Cache", Color=Color3.fromHex("B280FF"), Weight=0, UnboxTime=600, GemReward=2500, Merchant=true },
 	{ Name="Golden Collector’s Cache", Color=Color3.fromHex("FFCC54"), Weight=0, UnboxTime=600, GemReward=2500, Merchant=true, Golden=true },
-	{ Name="Christmas", Color=Color3.fromHex("FF5264"), Weight=0, UnboxTime=240, GemReward=75, Glow=true, Event="Christmas 2026" },
+	{ Name="Christmas Present", FullName=true, Color=Color3.fromHex("FF5264"), Weight=0, UnboxTime=240, GemReward=75, Glow=true, Event="Christmas 2026" },
 }
 local SECRET_COLOR = Color3.fromRGB(255, 255, 255)
 local MEGA_COLOR = Color3.fromRGB(255, 50, 50)
@@ -1591,7 +1591,7 @@ local function decorateCrate(crate, rarity)
 end
 
 function SNOW.CrateName(r)
-	return r.Merchant and r.Name or r.Name.." Crate"
+	return (r.Merchant or r.FullName) and r.Name or r.Name.." Crate"
 end
 local function makeCratePart(rarity, parent)
 	local r = RARITIES[rarity]
@@ -2257,7 +2257,7 @@ local function publishCatalog()
 		if r.Golden then continue end
 		-- Golden Cache shares the standard Cache page. Never use a saved tier as a UI index.
 		r.Page=#crates+1
-		local crate = { Name = r.Name, Merchant = r.Merchant, Color = r.Color:ToHex(), Weight = r.Weight, UnboxTime = r.UnboxTime, Event = r.Event, CollectionReward = r.GemReward * COLLECTION_REWARD_MULT, Items = {}, Secrets = {} }
+		local crate = { Name = r.Name, FullName = r.FullName, Merchant = r.Merchant, Color = r.Color:ToHex(), Weight = r.Weight, UnboxTime = r.UnboxTime, Event = r.Event, CollectionReward = r.GemReward * COLLECTION_REWARD_MULT, Items = {}, Secrets = {} }
 		local total = 0
 		for _, id in ipairs(REGULAR_BY_CRATE[tier]) do
 			total += GEMS[id].Weight
@@ -2319,7 +2319,7 @@ Social.LootName = function(carry)
 		local def = GEMS[carry.Gem.Id]
 		return def and (def.DisplayName or carry.Gem.Id) or "gem"
 	end
-	return RARITIES[carry.Rarity].Name .. " crate"
+	return SNOW.CrateName(RARITIES[carry.Rarity])
 end
 Social.TellVictim = function(carry, text)
 	local plot = carry.FromPlot
@@ -3416,7 +3416,7 @@ local function markFound(player, gemId)
 	if gems then
 		gems.Value += reward
 	end
-	shopEvent:FireClient(player, "Notify", "Collection complete: " .. RARITIES[def.Rarity].Name .. " Crate! +" .. reward .. " Gems")
+	shopEvent:FireClient(player, "Notify", "Collection complete: " .. SNOW.CrateName(RARITIES[def.Rarity]) .. "! +" .. reward .. " Gems")
 end
 
 -- First time you get each mutation: a small Gem prize
@@ -4286,7 +4286,7 @@ local function buildPlot(index)
 			if player ~= plot.Owner or not state or state.StoreTicket then return end
 			plot.Benches[i] = nil
 			updateBench(plot, i)
-			shopEvent:FireClient(player, "Notify", RARITIES[state.Rarity].Name .. " crate removed")
+			shopEvent:FireClient(player, "Notify", SNOW.CrateName(RARITIES[state.Rarity]) .. " removed")
 		end)
 
 		instant.Triggered:Connect(function(player)
@@ -5588,7 +5588,7 @@ local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewa
 	end
 
 	local pickup = makePrompt(crate, price > 0 and ("Buy $" .. formatNumber(price)) or "Pick up", 0.5)
-	pickup.ObjectText = r.Name .. " Crate"
+	pickup.ObjectText = SNOW.CrateName(r)
 	pickup.Triggered:Connect(function(player)
 		if carrying[player] or crate:GetAttribute("Taken") then return end
 		if not plotOf[player] then return end -- need a base to carry crates to
@@ -6653,7 +6653,7 @@ processPending = function(plot)
 						plot.SetStash(free,entry.Rarity,entry.RewardPaid)
 						table.remove(prof.PendingCrates,index)
 						plot.UpdateStash()
-						notify(plot.Owner,RARITIES[entry.Rarity].Name.." crate went to your stash")
+						notify(plot.Owner,SNOW.CrateName(RARITIES[entry.Rarity]) .. " went to your stash")
 						break
 					end
 				end
@@ -8028,7 +8028,7 @@ end
 
 function SNOW.wheelCrate(player,prof,tier)
 	local plot=plotOf[player]
-	local name=RARITIES[tier].Name.." Crate"
+	local name=SNOW.CrateName(RARITIES[tier])
 	local slot=plot and firstFreeBench(plot)
 	if slot then
 		plot.Benches[slot]={Rarity=tier,EndsAt=os.time()+unboxTime(plot,tier)}
@@ -9760,7 +9760,7 @@ do
 		prof.Boosts=prof.Boosts or {}
 		prof.Boosts.XmasLuck=math.max(os.time(),prof.Boosts.XmasLuck or 0)+reward.LuckSeconds
 		titleHooks.unlock(player,"Xmas2026",true)
-		return persist(player,prof,"+500 Gems, Christmas Crate, 15m 2x Luck and XMAS 2026 title!")
+		return persist(player,prof,"+500 Gems, Christmas Present, 15m 2x Luck and XMAS 2026 title!")
 	end
 	function x.claim(player)
 		local prof=profile[player]
@@ -9771,7 +9771,7 @@ do
 		local tier=x.elfTier(math.random())
 		prof.XmasElfReady=now+x.Cooldown
 		table.insert(prof.PendingCrates,tier)
-		return persist(player,prof,"The elf gave you a "..RARITIES[tier].Name.." Crate! Next gift in 12 hours.")
+		return persist(player,prof,"The elf gave you a "..SNOW.CrateName(RARITIES[tier]) .. "! Next gift in 12 hours.")
 	end
 	function x.reset(player,kind)
 		local prof,c=profile[player],cosmetics[player]
@@ -10506,7 +10506,7 @@ do
 				task.spawn(function()
 					while p.Parent and not dataLoaded[p] and not saveAllowed[p] do task.wait(.25) end
 					if p.Parent and saveAllowed[p] and profile[p] then
-						Social.ApplyGift(p,profile[p],packet.gift or {kind="crate",tier=packet.crate,label=RARITIES[packet.crate].Name.." crate"})
+						Social.ApplyGift(p,profile[p],packet.gift or {kind="crate",tier=packet.crate,label=SNOW.CrateName(RARITIES[packet.crate])})
 						savePlayer(p)
 					end
 				end)
@@ -10572,7 +10572,7 @@ do
 		if not ok then return "Global publish failed" end
 		apply(data)
 		if data.event=="collector" then return "Fresh Collector visit broadcast to all running servers" end
-		if data.crate then return RARITIES[data.crate].Name.." crate giveaway broadcast to online servers" end
+		if data.crate then return SNOW.CrateName(RARITIES[data.crate]) .. " giveaway broadcast to online servers" end
 		return data.event and "Global event requested. Existing event restrictions still apply." or "Global message sent"
 	end
 end
@@ -10760,7 +10760,7 @@ local function runAdminCommand(admin, message)
 		local tier = findCrateTier(args[2])
 		if tier then
 			table.insert(prof.PendingCrates, {Rarity=tier,AdminGift=true})
-			result = RARITIES[tier].Name .. " crate queued for a workbench or stash"
+			result = SNOW.CrateName(RARITIES[tier]) .. " queued for a workbench or stash"
 		else
 			result = "Unknown crate. Try /crate Mythic or /crate 6"
 		end
@@ -10933,7 +10933,7 @@ local function runAdminCommand(admin, message)
 		local tier = findCrateTier(args[2])
 		if tier then
 			spawnCrateAt(tier, randomCratePosition())
-			result = RARITIES[tier].Name .. " crate dropped in the plaza"
+			result = SNOW.CrateName(RARITIES[tier]) .. " dropped in the plaza"
 		else
 			result = "Unknown crate. Try /dropcrate Mythic"
 		end

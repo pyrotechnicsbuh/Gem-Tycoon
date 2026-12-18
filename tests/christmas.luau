@@ -27,6 +27,7 @@ local function randomCratePosition() end
 function SNOW.HiddenDrop() end
 local ANCIENT_TIER,DIVINE_TIER=11,12
 ]=]..section("local RARITIES = {","-- Old item names")
+..section("function SNOW.CrateName(r)","local function makeCratePart(")
 ..section("local CODES = {","-- GROUP REWARD, VIP AND DAILY SPIN")
 ..section("local MUTATIONS = {","-- Distinct mutations")
 ..section("SNOW.Xmas = {","-- HIGH NOON EVENT")
@@ -39,7 +40,7 @@ local ANCIENT_TIER,DIVINE_TIER=11,12
 local x=SNOW.Xmas
 assert(x.Start==now and x.Finish==1799013600)
 assert(not x.active(x.Start-1) and x.active(x.Start) and x.active(x.Finish-1) and not x.active(x.Finish))
-assert(RARITIES[15].Name=="Christmas" and RARITIES[14].Golden and #SNOW.WorldPool==9)
+assert(SNOW.CrateName(RARITIES[15])=="Christmas Present" and RARITIES[14].Golden and #SNOW.WorldPool==9)
 local cumulative=0
 for _,entry in ipairs(SNOW.WorldPool) do
 	local tier=RARITIES[entry.id]

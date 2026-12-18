@@ -4,11 +4,11 @@
 
 Auto runs from midnight December 24, 2026 until midnight January 4, 2027 in Riga. Admin → Events → Christmas changes the current server or broadcasts to running servers. Auto restores the schedule. Overrides end on restart. Rewards are real even when forced on. Use isolated saves for testing.
 
-- XMAS2026 gives exactly 500 Gems, one Christmas crate, 15 minutes of personal 2× Luck and the XMAS 2026 title. The timer stacks with other boost types and respects the player's luck cap. Admin → Gifts can issue the same bundle, reset its claim or reset Holly’s timer for a selected local player. Resets do not take back earned items.
+- XMAS2026 gives exactly 500 Gems, one Christmas Present, 15 minutes of personal 2× Luck and the XMAS 2026 title. The timer stacks with other boost types and respects the player's luck cap. Admin → Gifts can issue the same bundle, reset its claim or reset Holly’s timer for a selected local player. Resets do not take back earned items.
 - Holly stands between spawn and Codes. Every 12 hours she gives one queued crate. Christmas gets 55%. The other 45% follows the ordinary world pool, excluding weather crates and both Collector caches. No pity, dig conversion or payment applies to this gift.
 - World drops check overdue tiers and existing weather overrides first. Christmas takes 25% of remaining rolls within the usual cap. Scheduled weather weights become 44 Snowstorm, 28 Rain, 16 Blood Moon and 12 High Noon. Existing cooldowns and admin events stay unchanged.
 - Festive doubles income and stacks once alongside other mutations. Base chance is 1% on event-eligible openings and 0.15% per displayed gem each minute, including clear weather. Normal mutation boosts apply. Limited mutations are excluded from Rare Hunter.
-- Christmas uses saved tier 15 and a 240-second bench timer. Its five ordinary finds unlock Candy Cane Lights. North Star grants Christmas Miracle on unboxing. The Christmas Index page follows the active event, including admin overrides. Saved crates and earned items remain available after the event.
+- Christmas Present uses saved tier 15 and a 240-second bench timer. Its five ordinary finds unlock Candy Cane Lights. North Star grants Christmas Miracle on unboxing. The Christmas Index page follows the active event, including admin overrides. Saved crates and earned items remain available after the event.
 
 At base luck, North Star rolls first at 0.1%. The five remaining weights are 40, 30, 18, 9 and 2.9. Exact mean income is $232.60/s versus Blood Moon’s $249.525245/s. This compares one unmodified pull from each loot table, excluding mutations, luck, Index bonuses, prestige, multiplayer effects and acquisition times. No sampling is involved.
 

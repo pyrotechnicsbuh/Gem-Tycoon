@@ -1422,7 +1422,7 @@ function B:braces(color, mat)
 end
 
 local CRATES = {}
-CRATES.Christmas=function(b)
+CRATES["Christmas Present"]=function(b)
 	local gold=rgb(255,209,65)
 	b:part("Block",V(1,1,1),CF(),rgb(196,24,56),M.SmoothPlastic)
 	b:part("Block",V(1.05,.2,1.05),CF(0,.41,0),rgb(14,138,84),M.SmoothPlastic)
@@ -1865,8 +1865,8 @@ function GemModels.Landscape(world)
 			tile("Gemstone",cf*CF(0,.045,0),V(w*.72,.05,w*.72),color)
 		end
 		tile("Petal",az*CF(0,.61,-5.7)*ANG(0,DEG(45),0),V(4.5,.04,4.5),color)
-		-- Small crystal outcrops only in the gaps separating the six plots.
-		local base=ANG(0,DEG(i*60),0)*CF(0,0,-179)
+		-- The Collector sets up at radius 175 in any of these six gaps.
+		local base=ANG(0,DEG(i*60),0)*CF(0,0,-191)
 		for j=-1,1 do
 			local h=j==0 and 11 or 6
 			local cf=base*CF(j*3,-1,math.abs(j)*1.6)*ANG(0,.4,-j*.42)

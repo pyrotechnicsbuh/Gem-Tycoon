@@ -148,7 +148,7 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 				k==i and hex("242130"):Lerp(color,.24) or hex("242130"),"TextButton",8)
 			box(btn,"Marker",10,13,10,10,color,"Frame",3).Rotation=45
 			local nameLabel=text(btn,30,0,sidebar-94,36,c.Name,k==i and color or white,14)
-			if c.Merchant then nameLabel.TextWrapped=true end
+			if c.Merchant or c.FullName then nameLabel.TextWrapped=true end
 			text(btn,sidebar-62,0,40,36,count.."/"..total,k==i and color or muted,13,right)
 			btn.Activated:Connect(function()
 				selected=k
@@ -164,7 +164,7 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 		local bar=math.floor(w*.31)
 		local left=w<520 and 12 or 95
 		local tw=w-left-bar-40
-		text(hero,left,7,tw,33,string.upper(crate.Name)..(crate.Merchant and "" or " CRATE"),tint,25)
+		text(hero,left,7,tw,33,string.upper(crate.Name)..((crate.Merchant or crate.FullName) and "" or " CRATE"),tint,25)
 		local sum=0
 		for _,c in ipairs(catalog.Crates) do sum+=c.Weight end
 		local source=crate.Merchant and "The Collector • Standard + Golden" or crate.Event and (crate.Event.." only") or (crate.Weight>0 and chance(crate.Weight/sum).." drop" or (crate.Name=="Ancient" and "Buried" or "Special drop"))

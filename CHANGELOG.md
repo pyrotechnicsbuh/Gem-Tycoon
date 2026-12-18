@@ -2,6 +2,9 @@
 
 ## 2026-12-18
 
+- Renamed the Christmas crate to Christmas Present. Saved crates still use tier 15.
+- Moved the six crystal clusters 12 studs farther out to clear the Collector's cart.
+
 - Moved the Christmas opening to December 24 at midnight in Riga. The Christmas Index page now closes with the event. Long code messages wrap inside the popup.
 - Cleared holiday decorations from all six paths, rounded the candy canes and dressed Holly in an R15 catalog outfit. Added a mosaic plaza, crystal outcrops, lagoon and mountains year-round.
 

@@ -334,7 +334,7 @@ button(gems, "+1,000", nil, function() run("/gems 1000") end)
 button(gems, "+10,000", nil, function() run("/gems 10000") end)
 
 -- Crates
-local CRATE_TIERS = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Ancient", "Divine", "Blood Moon", "Snow", "High Noon", "Christmas" }
+local CRATE_TIERS = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Ancient", "Divine", "Blood Moon", "Snow", "High Noon", "Christmas Present" }
 local crates = section(1,"Crates   /   Workbench → Stash → Queue",4)
 for _, tier in ipairs(CRATE_TIERS) do
 	button(crates, tier, Color3.fromRGB(110, 80, 50), function() run("/crate " .. tier) end)
