@@ -577,7 +577,7 @@ do
 		confirm=submit
 		shade.Visible=true
 	end
-	button(controls,"Turn on",GREEN,function() change("on") end)
+	button(controls,"Force start",GREEN,function() change("on") end)
 	button(controls,"Turn off",RED,function() change("off") end)
 	button(controls,"Auto",Violet,function() change("auto") end)
 	button(controls,"Local status",Violet,function() change("status") end)
