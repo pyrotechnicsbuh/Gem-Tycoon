@@ -2609,7 +2609,7 @@ do
 	end
 end
 
-local function plotIncome(plot,excludeTitle)
+local function plotIncome(plot,excludeTitle,offline)
 	local total = 0
 	for i = 1, plot.Stands do
 		local gem = plot.StandGems[i]
@@ -2624,6 +2624,10 @@ local function plotIncome(plot,excludeTitle)
 		-- Friends boost: +5% per friend in the server, up to +25%
 		total *= 1 + math.min(0.25, 0.05 * (Social.Friends[plot.Owner] or 0))
 		if not excludeTitle then total *= 1+titleHooks.bonus(plot.Owner,"cash") end
+		local p=profile[plot.Owner]
+		if not excludeTitle and not offline and p and p.Boosts and (p.Boosts.InviteCash or 0)>os.time() then
+			total *= 2
+		end
 	end
 	if SNOW.Grave.Active then
 		total *= SNOW.Grave.CashMult -- Graveyard admin event
@@ -7715,6 +7719,7 @@ local TITLES = {
 	{ Id = "GOAT",       Text = "GOAT",        Style = "Goat",    How = "Meet the owner in game" }, -- only given by an admin (/title GOAT)
 	{ Id = "Ninja",      Text = "Ninja",       Style = "Ninja",   How = "Finished the obby 30 times in a row without a single mistake", Secret = true },
 	{ Id="Collector", Text="Collector", Style="Collector", How="Make 100 purchases from The Collector" },
+	{ Id="Trendsetter", Text="Trendsetter", Style="Friendly", How="Claim the reward for 10 friends joining through your invites" },
 	{ Id = "Loyal", Text = "Loyal", Style = "Royal", How = "Claim Day 14 of Daily Rewards" },
 	{ Id = "OnTheGrind", Text = "On The Grind", Style = "Grind",   How = "Claim every playtime reward (7 days played)" },
 	{ Id = "Friendly",   Text = "Friendly",    Style = "Friendly", How = "Be in a full server where everyone is your friend" },
@@ -8741,6 +8746,7 @@ do
 	end
 end
 shopFunction.OnServerInvoke = function(player, action, itemId, extra)
+	if action=="InviteClaim" then return Social.ClaimInvite(player,itemId) end
 	if action=="AnswerSale" then
 		local pending=Social.PendingSales[player]
 		if not pending or pending.token~=itemId then return {ok=false} end
@@ -9401,6 +9407,8 @@ SNOW.WipeSave = function(key,spent)
 				InstantTiers = p.InstantTiers,
 					FavoriteRewardClaimed=p.FavoriteRewardClaimed,
 					XmasNiceList2026=p.XmasNiceList2026,
+					InviteTier=p.InviteTier,
+					Titles=p.InviteTier==10 and {Trendsetter=true} or nil,
 					AdminPasses = p.AdminPasses,
 					GiftedPasses = p.GiftedPasses,             -- passes gifted by players or given by an admin (/pass)
 					GiftTargets = p.GiftTargets, GiftRevision = p.GiftRevision,
@@ -9469,7 +9477,7 @@ local function autoClaim(player)
 			local away = (prof and prof.LastSeen) and (os.time() - prof.LastSeen) or 0
 			if away > 60 then
 				local seconds = math.min(away, (isVip(player) and 10 or OFFLINE_MAX_HOURS) * 3600) -- VIP: 10 hours
-				local earned = math.floor(plotIncome(plot) * seconds * OFFLINE_RATE)
+				local earned = math.floor(plotIncome(plot,false,true) * seconds * OFFLINE_RATE)
 				if earned > 0 then
 					plot.Stored += earned
 					-- The pad and the saved wallet now share the same accounting.
@@ -9607,6 +9615,7 @@ local function loadPlayer(player)
 		player:SetAttribute("Catalysts",profile[player].Catalysts or 0)
 		player:SetAttribute("InstantUnboxCredits",profile[player].InstantUnboxCredits or 0)
 		saveAllowed[player] = true
+		task.defer(Social.ReadInvites,player)
 		-- Stand and offline earnings are counted at accrual. Other wallet gains
 		-- (selling, rewards and purchases) still count when the wallet changes.
 		-- Connect after loading so restoring the save never counts as new income.
@@ -9715,6 +9724,7 @@ local function savePlayer(player, leaving)
 				if (old.Profile.LoginCount or 0)>(data.Profile.LoginCount or 0) then return nil end
 				if (old.Profile.GiftRevision or 0)>(data.Profile.GiftRevision or 0) then return nil end
 				if (old.Profile.XmasRevision or 0)>(data.Profile.XmasRevision or 0) then return nil end
+				if (old.Profile.InviteTier or 0)>(data.Profile.InviteTier or 0) then return nil end
 				-- Reject older snapshots and never change a committed gift's recipient.
 				for id, value in pairs(old.Profile.StoreReceipts or {}) do
 					if data.Profile.StoreReceipts[id] ~= value then return nil end
@@ -9762,6 +9772,71 @@ end
 
 ------------------------------------------------------------------
 Social.SaveFavorite=savePlayer
+-- Friend referrals. Only Roblox join data can add progress, never a client request.
+do
+	local studio=game:GetService("RunService"):IsStudio()
+	local db=DataStoreService:GetDataStore(DATASTORE_NAME..(studio and "_InvitesTest_v1" or "_Invites_v1"))
+	local nextTier={[0]=3,[3]=5,[5]=10}
+	local function publish(player,count)
+		local p=profile[player]
+		if not p or not saveAllowed[player] then return end
+		local before=player:GetAttribute("InviteCount") or 0
+		local claimed=p.InviteTier or 0
+		count=math.max(count,before,claimed)
+		player:SetAttribute("InviteTier",claimed)
+		player:SetAttribute("InviteCount",count)
+		local goal=nextTier[claimed]
+		if goal and before<goal and count>=goal then
+			notify(player,"Invite reward ready! Open Rewards → Invite Friends")
+		end
+	end
+	function Social.ReadInvites(player)
+		if not saveAllowed[player] then return end
+		if (player:GetAttribute("InviteCount") or 0)>=10 or profile[player].InviteTier==10 then
+			publish(player,10)
+			return
+		end
+		local ok,ids=retry(function() return db:GetAsync("u_"..player.UserId) end)
+		if ok then publish(player,ids and #ids or 0) end
+	end
+	function Social.RecordInvite(player)
+		local ok,data=pcall(player.GetJoinData,player)
+		local id=ok and data and data.ReferredByPlayerId
+		if type(id)~="number" or id<=0 or id==player.UserId or player.UserId<=0 then return end
+		local verified,friend=retry(function() return player:IsFriendsWithAsync(id) end)
+		if not verified or not friend then return end
+		local uid=player.UserId
+		local saved,ids=retry(function()
+			return db:UpdateAsync("u_"..id,function(old)
+				local list=old or {}
+				if #list>=10 or table.find(list,uid) then return nil end
+				table.insert(list,uid)
+				return list
+			end)
+		end)
+		local inviter=Players:GetPlayerByUserId(id)
+		if saved and ids and inviter then publish(inviter,#ids) end
+	end
+	function Social.ClaimInvite(player,goal)
+		local p=profile[player]
+		if not p or not saveAllowed[player] or type(goal)~="number" or not nextTier[p.InviteTier or 0]
+			or goal~=nextTier[p.InviteTier or 0] or (player:GetAttribute("InviteCount") or 0)<goal then
+			return {ok=false,msg="This reward isn't ready."}
+		end
+		-- Advance before any yield so a retried claim can't duplicate the bundle.
+		p.InviteTier=goal
+		if goal==3 or goal==10 then
+			p.Boosts=p.Boosts or {}
+			p.Boosts.InviteCash=math.max(os.time(),p.Boosts.InviteCash or 0)+(goal==3 and 900 or 1800)
+		end
+		if goal==5 or goal==10 then table.insert(p.PendingCrates,goal==5 and 5 or 6) end
+		if goal==10 then titleHooks.unlock(player,"Trendsetter",true) end
+		player:SetAttribute("InviteTier",goal)
+		local saved=savePlayer(player)
+		return {ok=true,msg=saved and "Reward claimed!" or "Reward granted. Save pending."}
+	end
+end
+
 -- Christmas 2026. All rewards are queued by the server before the first yield.
 do
 	local x=SNOW.Xmas
@@ -10324,7 +10399,7 @@ task.spawn(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			local prof = profile[player]
 			if prof then
-				for _, key in ipairs({ "Luck", "Speed", "Clover", "RLuck", "RSpeed", "RMutation", "XmasLuck" }) do
+				for _, key in ipairs({ "Luck", "Speed", "Clover", "RLuck", "RSpeed", "RMutation", "XmasLuck", "InviteCash" }) do
 					local ends = prof.Boosts and prof.Boosts[key] or 0
 					local left = ends - now
 					local value = left > 0 and math.floor(workspace:GetServerTimeNow() + left) or nil
@@ -10410,7 +10485,7 @@ do
 			if g.id=="Prestigium" or g.id=="VipGem" then g.label..=" (until next prestige)" end
 		elseif kind=="index" and arg=="complete" then g.label="Complete Gem Index"
 		elseif kind=="title" then
-			if normal(arg)=="secret" then return end
+			if normal(arg)=="secret" or normal(arg)=="trendsetter" then return end
 			for _,t in ipairs(titleHooks.TITLES) do
 				if normal(t.Id)==normal(arg) or normal(t.Text)==normal(arg) then g.id=t.Id g.label=t.Text.." title" break end
 			end
@@ -10996,7 +11071,7 @@ local function runAdminCommand(admin, message)
 		for _, t in ipairs(titleHooks.TITLES or {}) do
 			if string.lower(t.Id) == wanted or string.lower(t.Text) == wanted then found = t end
 		end
-		if found and found.Id~="Secret" then
+		if found and found.Id~="Secret" and found.Id~="Trendsetter" then
 			prof.Titles = prof.Titles or {}
 			if prof.Titles[found.Id] then
 				result = "Already has the " .. found.Text .. " title"
@@ -11185,6 +11260,7 @@ local function setupPlayer(player)
 	end
 
 	task.spawn(loadPlayer, player)
+	task.spawn(Social.RecordInvite,player)
 end
 
 Players.PlayerAdded:Connect(setupPlayer)
@@ -11222,6 +11298,7 @@ task.spawn(function()
 		for _, player in ipairs(Players:GetPlayers()) do
 			task.spawn(savePlayer, player)
 			task.spawn(Social.Mail.read,player)
+			task.spawn(Social.ReadInvites,player)
 		end
 	end
 end)

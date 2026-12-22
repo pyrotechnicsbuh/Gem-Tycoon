@@ -2,6 +2,8 @@
 
 ## 2026-12-18
 
+- Added Rewards → Invite Friends with cross-server progress, one-time claims at 3, 5 and 10 friends, a base cash timer and the Trendsetter title at 10.
+
 - Added title filters, equipped-first sorting and small equipped title perks. Raised the Mutation Totem price to 2,000 Gems.
 - Updated the first-time guide to target free crates, recover after respawn and finish when the owner collects cash at the pad.
 - Added green mountain ridges and reserved the snowcaps for Christmas. Crystals stay year-round.

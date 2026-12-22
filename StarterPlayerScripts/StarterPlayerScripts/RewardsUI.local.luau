@@ -254,30 +254,81 @@ local center=Enum.TextXAlignment.Center
 local function caption(parent,text,x,y,w,h,size,col,align)
 	return place(M.text(parent,text,0,0,1,1,size,col,align),x,y,w,h)
 end
-local title=caption(calendar,"DAILY REWARDS",20,14,290,32,24,GOLD)
-local note=caption(calendar,"Missed a day? Your progress stays.  •  Resets at midnight UTC",20,49,600,22,14,M.muted)
-local social=button(calendar,"Favorite & group",hex("534461"),M.white)
+local dailyBody=Instance.new("Frame",calendar)
+dailyBody.Name="Daily"
+dailyBody.Size=UDim2.fromScale(1,1)
+dailyBody.BackgroundTransparency=1
+local title=caption(dailyBody,"DAILY REWARDS",20,14,290,32,24,GOLD)
+local note=caption(dailyBody,"Missed a day? Your progress stays.  •  Resets at midnight UTC",20,49,600,22,14,M.muted)
+local social=button(dailyBody,"Favorite & group",hex("534461"),M.white)
+local inviteTab=button(dailyBody,"Invite Friends",hex("7051B9"),M.white)
+inviteTab.Name="InviteFriends"
+M.fit(inviteTab,15)
 local exit=button(calendar,"X",hex("BE3447"),M.white)
 local back=button(panel,"Daily rewards",hex("534461"),M.white)
 place(back,152,12,152,32)
-local take=button(calendar,"Loading…",GOLD,DARK)
+local take=button(dailyBody,"Loading…",GOLD,DARK)
 take.Name="ClaimDaily" take.Font=Enum.Font.GothamBlack
-local feedback=caption(calendar,"",20,0,500,40,15,M.white)
+local feedback=caption(dailyBody,"",20,0,500,40,15,M.white)
 feedback.TextWrapped=true
 local cells={}
 local state,loading
+local inviteBody=Instance.new("Frame",calendar)
+inviteBody.Name="Invites"
+inviteBody.Visible=false
+inviteBody.BackgroundTransparency=1
+inviteBody.Size=UDim2.fromScale(1,1)
+local function inviteSize()
+	calendar.Size=UDim2.fromOffset(484,454)
+	fit.Scale=math.max(.01,math.min(1,(gui.AbsoluteSize.X-24)/484,(gui.AbsoluteSize.Y-24)/454))
+	place(exit,434,12,32,32)
+end
+local inviteRows={}
+local claiming=false
+local inviteProgress=caption(inviteBody,"",300,58,164,22,15,GOLD,Enum.TextXAlignment.Right)
+local meter=M.box(inviteBody,"Progress",0,0,1,1,hex("231D30"))
+place(meter,20,87,444,8)
+local fill=M.box(meter,"Fill",0,0,0,1,hex("66EDC1"))
+local inviteStatus=caption(inviteBody,"",20,348,444,34,14,M.muted,center)
+inviteStatus.TextWrapped=true
+local function renderInvites()
+	local count=player:GetAttribute("InviteCount")
+	local claimedTier=player:GetAttribute("InviteTier") or 0
+	local ready=false
+	local nextGoal=({[0]=3,[3]=5,[5]=10})[claimedTier]
+	inviteProgress.Text=count and (count.." / 10 joined") or "Loading progress…"
+	fill.Size=UDim2.fromScale((count or 0)/10,1)
+	fill.Visible=(count or 0)>0
+	for goal,b in pairs(inviteRows) do
+		local done=claimedTier>=goal
+		local eligible=nextGoal==goal and (count or 0)>=goal
+		ready=ready or eligible
+		b.Text=done and "Claimed" or eligible and (claiming and "Saving…" or "Claim") or "Locked"
+		b.BackgroundColor3=done and hex("225745") or eligible and GOLD or hex("41384E")
+		b.TextColor3=eligible and DARK or done and hex("9DFAD3") or M.muted
+		b.Active=eligible and not claiming
+		b.AutoButtonColor=b.Active
+	end
+	inviteTab.Text=ready and "Invite Friends  •  1" or "Invite Friends"
+	inviteTab.BackgroundColor3=ready and hex("20674F") or hex("7051B9")
+	local available=(state and state.ready and 1 or 0)+(ready and 1 or 0)
+	open.Text=available>0 and ("Rewards  •  "..available) or "Rewards"
+end
 local colors={[3]="558DFF",[4]="AB74FA",[5]="FFC247",[6]="FF5292",Luck="74DE95",Speed="4BD7FF",RMutation="E884FF"}
 local function redraw()
+	if inviteBody.Visible then inviteSize() renderInvites() return end
 	local compact=gui.AbsoluteSize.X<gui.AbsoluteSize.Y*1.14
 	local cols=compact and 3 or 7
 	local width=cols*126+30
-	local bottom=82+math.ceil(14/cols)*143
+	local top=compact and 122 or 82
+	local bottom=top+math.ceil(14/cols)*143
 	local height=bottom+(compact and 112 or 74)
 	calendar.Size=UDim2.fromOffset(width,height)
 	fit.Scale=math.min(1,(gui.AbsoluteSize.X-24)/width,(gui.AbsoluteSize.Y-24)/height)
-	place(title,18,12,width-228,32)
-	place(note,18,47,width-36,24)
-	place(social,width-202,12,140,32)
+	place(title,18,12,width-(compact and 90 or 390),32)
+	place(note,18,top-35,width-36,24)
+	place(social,compact and 210 or width-202,compact and 50 or 12,compact and 180 or 140,32)
+	place(inviteTab,compact and 18 or width-362,compact and 50 or 12,compact and 182 or 152,32)
 	place(exit,width-50,12,32,32)
 	place(feedback,18,bottom,compact and width-36 or width-314,46)
 	place(take,compact and 18 or width-280,compact and bottom+49 or bottom,compact and width-36 or 260,46)
@@ -290,8 +341,8 @@ local function redraw()
 		local tint=hex(colors[item.crate or item.boost] or (item.spins and "FFC451" or "55CDFF"))
 		local accent=done and hex("75D7AE") or active and GOLD or tint
 		local x=(i-1)%cols*126+20
-		local y=82+math.floor((i-1)/cols)*143
-		local card=place(M.box(calendar,"Day"..i,0,0,1,1),x,y,116,133)
+		local y=top+math.floor((i-1)/cols)*143
+		local card=place(M.box(dailyBody,"Day"..i,0,0,1,1),x,y,116,133)
 		table.insert(cells,card)
 		M.card(card,accent)
 		if active or i%7==0 then
@@ -321,7 +372,7 @@ local function request(claimDay)
 	loading=false
 	if ok and res and res.ok then
 		state=res
-		open.Text=state.ready and "Rewards  •  1" or "Rewards"
+		renderInvites()
 		redraw()
 	else
 		feedback.Text="Couldn’t load rewards. Try again."
@@ -343,9 +394,66 @@ calendar:GetPropertyChangedSignal("Visible"):Connect(syncRewardsLayer)
 syncRewardsLayer()
 local function showDaily()
 	panel.Visible=false
+	inviteBody.Visible=false
+	dailyBody.Visible=true
 	calendar.Visible=true
 	redraw()
 	request(false)
+end
+do
+	local service=game:GetService("SocialService")
+	caption(inviteBody,"INVITE FRIENDS",20,12,272,32,23,GOLD)
+	local returnDaily=place(button(inviteBody,"Daily rewards",hex("534461"),M.white),294,12,128,32)
+	returnDaily.Activated:Connect(showDaily)
+	caption(inviteBody,"Each friend counts once when they join.",20,58,290,22,14,M.white)
+	for i,item in ipairs({
+		{3,"2× base cash","15 minutes","Totem","67E8BB"},
+		{5,"Legendary Crate","Delivered to your crate queue","crate","FFCB64"},
+		{10,"Trendsetter title","Mythic Crate + 30 min of 2× base cash","badge","D2A6FF"},
+	}) do
+		local goal=item[1]
+		local tint=hex(item[5])
+		local card=place(M.box(inviteBody,"Goal"..goal,0,0,1,1),20,109+(i-1)*80,444,72)
+		M.card(card,tint)
+		M.icon(card,item[4],.014,.13,.115,.74,tint)
+		caption(card,goal.." FRIENDS",64,5,258,16,12,tint)
+		caption(card,item[2],64,22,258,24,18,M.white)
+		caption(card,item[3],64,47,270,18,13,M.muted)
+		local b=place(button(card,"Locked",DARK,M.muted),340,15,92,42)
+		inviteRows[goal]=b
+		b.Activated:Connect(function()
+			if claiming or not b.Active then return end
+			claiming=true
+			renderInvites()
+			local ok,res=pcall(shopFunction.InvokeServer,shopFunction,"InviteClaim",goal)
+			claiming=false
+			inviteStatus.Text=ok and res and res.msg or "Couldn't confirm your claim. Check your progress."
+			renderInvites()
+		end)
+	end
+	local send=place(button(inviteBody,"Invite Friends",GOLD,DARK),20,390,444,46)
+	send.Font=Enum.Font.GothamBlack
+	local prompting=false
+	send.Activated:Connect(function()
+		if prompting then return end
+		prompting=true
+		send.Text="Checking…"
+		local ok,allowed=pcall(service.CanSendGameInviteAsync,service,player)
+		local opened=ok and allowed and pcall(service.PromptGameInvite,service,player)
+		send.Text="Invite Friends"
+		inviteStatus.Text=opened and "Joins in other servers may take a minute to appear." or "Invites are unavailable right now. Try again in the Roblox app."
+		prompting=false
+	end)
+	inviteTab.Activated:Connect(function()
+		dailyBody.Visible=false
+		inviteBody.Visible=true
+		inviteStatus.Text="Claim in order. Boosts start when claimed and stack in time."
+		redraw()
+	end)
+	for _,key in ipairs({"InviteCount","InviteTier"}) do
+		player:GetAttributeChangedSignal(key):Connect(renderInvites)
+	end
+	renderInvites()
 end
 open.Activated:Connect(function()
 	if panel.Visible or calendar.Visible then panel.Visible=false calendar.Visible=false else showDaily() end

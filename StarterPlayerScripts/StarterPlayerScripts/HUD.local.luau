@@ -151,6 +151,7 @@ task.spawn(hook, "Gems", gemsText)
 
 -- Boost timers, bottom-left (stacked above the friends boost label)
 local BOOSTS = {
+	{Key="InviteCash",Name="Invite Cash 2x",Color=Color3.fromRGB(105,244,158)},
 	{Key="RLuck",Name="Super Luck",Color=Color3.fromRGB(120,235,130)},
 	{Key="XmasLuck",Name="Xmas Luck 2x",Color=Color3.fromRGB(85,255,162)},
 	{Key="RSpeed",Name="Super Speed",Color=Color3.fromRGB(120,190,255)},

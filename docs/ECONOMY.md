@@ -1,5 +1,13 @@
 # Economy reference
 
+## Friend invites
+
+Rewards → Invite Friends opens Roblox's invite picker. A join counts when Roblox supplies a referring player ID and the joining player is a Roblox friend of the inviter. Sending invitations alone gives no credit. Each inviter can earn credit for up to ten distinct friends across servers. Friends can be returning players. Progress is stored separately from the profile, with separate Studio and live counters. Other servers refresh on the autosave cycle. Offline inviters can claim after rejoining.
+
+Claim milestones in sequence, once each. Three joins grant 15 minutes of 2× base cash. Five grant one Legendary Crate. Ten grant the Trendsetter title, one Mythic Crate and 30 minutes of 2× base cash. The timer starts on claim, uses real time and extends an existing invite boost. Shop prices, offline earnings and wallet rewards are unaffected.
+
+Run tests/invite-friends.luau in Edit for mock checks. Verify actual referral attribution with two Roblox friends joining through an invite in a published test experience.
+
 ## Titles and gear
 
 The Mutation Totem costs 2,000 Gems and still gives 1.5× mutation chance for ten minutes. The equipped title can add a small server-side bonus. Only one owned title can apply. Cash perks affect plot earnings, including offline earnings, and are excluded from shop pricing and reward purchase calculations. Mutation perks multiply eligible roll rates, including the totem. The odds display uses the same multiplier. WalkSpeed applies after coils and yields to carry, trap and stun speeds.
