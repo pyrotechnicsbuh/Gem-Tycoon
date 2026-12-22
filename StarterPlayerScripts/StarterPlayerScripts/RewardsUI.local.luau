@@ -79,7 +79,7 @@ close.Size = UDim2.fromOffset(32, 32)
 
 -- Group row
 local groupHeading=label("Join our group", 54, 22, 18, Color3.new(1, 1, 1), true)
-local groupText = label("+50 Gems, an Uncommon crate and 3% faster unboxing while you're in the group", 78, 40, 14, Color3.fromRGB(200, 200, 210))
+local groupText = label("+50 Gems, a Rare Crate and 3% faster unboxing while you're in the group", 78, 40, 14, Color3.fromRGB(200, 200, 210))
 local join = button(panel, "Join group", Color3.fromRGB(70, 140, 255), Color3.new(1, 1, 1))
 join.Position = UDim2.fromOffset(16, 124)
 join.Size = UDim2.fromOffset(156, 38)
@@ -226,7 +226,7 @@ local function refresh()
 		groupText.Text = "Group rewards are coming soon!"
 		join.Visible, claim.Visible = false, false
 	else
-		groupText.Text = "+" .. (info and info.gems or 50) .. " Gems, an Uncommon crate and " .. (info and info.bonus or 3) .. "% faster unboxing while you're in the group"
+		groupText.Text = "+" .. (info and info.gems or 50) .. " Gems, a Rare Crate and " .. (info and info.bonus or 3) .. "% faster unboxing while you're in the group"
 		join.Visible, claim.Visible = true, true
 		claim.Text = (info and info.claimed) and "Claimed" or "Claim"
 	end
@@ -485,20 +485,87 @@ close.MouseButton1Click:Connect(function()
 	panel.Visible = false
 end)
 
-join.MouseButton1Click:Connect(function()
-	if groupId == 0 then return end
-	local ok = pcall(function() GroupService:PromptJoinAsync(groupId) end)
-	status.TextColor3 = Color3.fromRGB(200, 200, 210)
-	status.Text = ok and "Joined? Press Claim!" or "Open the group page to join, then press Claim"
-end)
-
-claim.MouseButton1Click:Connect(function()
-	local ok, result = pcall(function() return shopFunction:InvokeServer("ClaimGroup") end)
-	if ok and result then
-		status.TextColor3 = result.ok and Color3.fromRGB(150, 230, 150) or Color3.fromRGB(255, 140, 140)
-		status.Text = result.msg or ""
-		if result.ok then claim.Text = "Claimed" end
+-- The native prompt can return before membership reaches the server.
+local joining=false
+local function groupAction(prompt)
+	if joining or groupId==0 then return end
+	joining=true
+	local function finishGroup(text,success)
+		joining=false
+		if success then claim.Text="Claimed" end
+		message(text,success)
+		if not panel.Visible and not success then M.notice(text,GOLD,5) end
 	end
-end)
+	if prompt then
+		local ok,result=pcall(function() return GroupService:PromptJoinAsync(groupId) end)
+		if not ok then return finishGroup("Couldn't open Roblox's join prompt. Try again in Rewards.",false) end
+		if result==Enum.GroupMembershipStatus.JoinRequestPending then
+			return finishGroup("Join request pending. Claim in Rewards once approved.",false)
+		end
+		if result~=Enum.GroupMembershipStatus.Joined and result~=Enum.GroupMembershipStatus.AlreadyMember then
+			joining=false
+			return
+		end
+		message("Checking membership…",false)
+	end
+	for attempt=1,(prompt and 3 or 1) do
+		if attempt>1 then task.wait(6) end -- server claim cooldown is five seconds
+		local ok,result=pcall(function() return shopFunction:InvokeServer("ClaimGroup") end)
+		if ok and result then
+			if result.ok then return finishGroup(result.msg,true) end
+			if not prompt or not result.retry then return finishGroup(result.msg or "Try Claim again in Rewards.",false) end
+		end
+	end
+	finishGroup("Couldn't confirm membership yet. Try Claim in Rewards.",false)
+end
+join.Activated:Connect(function() groupAction(true) end)
+claim.Activated:Connect(function() groupAction(false) end)
+
+local function showGroupOffer()
+	local card=M.box(gui,"GroupOffer",.5,.5,0,0,PANEL)
+	card.AnchorPoint=Vector2.new(.5,.5)
+	card.Size=UDim2.new(.9,0,0,144)
+	Instance.new("UISizeConstraint",card).MaxSize=Vector2.new(356,144)
+	card.Active=true
+	card.ZIndex=10
+	M.tint(card,hex("40305A"),hex("221F30"),80)
+	local border=Instance.new("UIStroke",card)
+	border.Color=GOLD
+	border.Thickness=2
+	local title=M.text(card,"Join our group for",.04,.08,.92,.19,18,M.white,Enum.TextXAlignment.Center)
+	local prize=M.text(card,"50 Gems + a FREE Rare Crate!",.035,.27,.93,.22,20,GOLD,Enum.TextXAlignment.Center)
+	local accept=button(card,"Join",hex("23AE69"),M.white)
+	local later=button(card,"Later",hex("524A66"),M.white)
+	for _,item in ipairs({title,prize,accept,later}) do item.ZIndex=11 end
+	for i,b in ipairs({accept,later}) do
+		b.Size=UDim2.new(.44,0,0,44)
+		b.Position=UDim2.new(i==1 and .045 or .515,0,1,-58)
+	end
+	later.Activated:Connect(function() card:Destroy() end)
+	accept.Activated:Connect(function()
+		card:Destroy()
+		groupAction(true)
+	end)
+end
+
+local offered=false
+local function checkGroupOffer()
+	if offered or not player:GetAttribute("GroupOfferReady") or not player:GetAttribute("TutorialDone") then return end
+	offered=true
+	-- GemTutorial keeps the final hint visible for six more seconds.
+	while gui.Parent and (gui.Parent:FindFirstChild("GemTutorial") or panel.Visible or calendar.Visible or mainMenu.Visible) do
+		task.wait(.25)
+	end
+	if not gui.Parent or joining or not player:GetAttribute("GroupOfferReady") then return end
+	local ok,data=pcall(function() return shopFunction:InvokeServer("GroupInfo") end)
+	if not ok or not data or not data.ok or data.claimed or not data.groupId or data.groupId==0 then return end
+	local checked,member=pcall(function() return player:IsInGroupAsync(data.groupId) end)
+	if not checked or member or joining or not player:GetAttribute("GroupOfferReady") then return end
+	groupId=data.groupId
+	showGroupOffer()
+end
+player:GetAttributeChangedSignal("GroupOfferReady"):Connect(checkGroupOffer)
+player:GetAttributeChangedSignal("TutorialDone"):Connect(checkGroupOffer)
+task.defer(checkGroupOffer)
 
 

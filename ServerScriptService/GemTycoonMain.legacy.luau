@@ -2363,6 +2363,20 @@ do
 		Social.Onboard(player) -- flush Joined or resume an interrupted submission
 	end
 end
+-- Only fresh profiles enter this sequence. A player can leave between the
+-- first stand placement and the cash pad, so keep that milestone in the save.
+function Social.TryGroupOffer(player,placed)
+	local p=profile[player]
+	if placed then Social.Onboard(player,5) end
+	if not p or not p.GroupOfferStage or not saveAllowed[player] then return end
+	if placed then p.GroupOfferStage="placed" end
+	if p.GroupOfferStage=="placed" and p.TutorialDone then
+		p.GroupOfferStage=nil
+		if GROUP_ID~=0 and not p.GroupRewardClaimed then
+			player:SetAttribute("GroupOfferReady",true)
+		end
+	end
+end
 -- Stash upgrades: slot 3 for Gems, slot 4 for Robux (Developer Product; 0 = not for sale yet). Kept through prestige.
 Social.STASH_GEMS_PRICE = 7500
 Social.STASH_ROBUX_PRICE = 129
@@ -3765,7 +3779,7 @@ local function grantPaidSteal(thief, p)
 		local slot = firstFreeStand(myPlot)
 		if slot then
 			myPlot.StandGems[slot] = gem
-			Social.Onboard(thief,5)
+			Social.TryGroupOffer(thief,true)
 			showStandGem(myPlot, slot)
 		else
 			local prof = profile[thief]
@@ -3983,7 +3997,7 @@ local function onBench(plot, i, player)
 		end
 		plot.Benches[i] = nil
 		Social.Onboard(player,4)
-		if slot then Social.Onboard(player,5) end
+		if slot then Social.TryGroupOffer(player,true) end
 		Social.RecordGem(prof,gem,"pull")
 		markFound(player, gem.Id)
 		markMutations(player, gem)
@@ -4293,7 +4307,7 @@ local function buildPlot(index)
 					table.remove(prof.Backpack, k)
 					held:Destroy()
 					plot.StandGems[i] = gem
-					Social.Onboard(player,5)
+					Social.TryGroupOffer(player,true)
 					showStandGem(plot, i)
 					updateStandPrompts(plot, i)
 					refreshSign(plot)
@@ -4938,6 +4952,7 @@ local function buildPlot(index)
 		if prof and not prof.TutorialDone then
 			prof.TutorialDone=true
 			player:SetAttribute("TutorialDone",true)
+			Social.TryGroupOffer(player,false)
 		end
 		questProgress(player, "Collect", amount)
 		playSound(collectPad, SOUNDS.Collect, 0.7)
@@ -5645,7 +5660,7 @@ task.spawn(function()
 					elseif slot then
 						endCarry(player)
 						myPlot.StandGems[slot] = carry.Gem
-						Social.Onboard(player,5)
+						Social.TryGroupOffer(player,true)
 						Social.RecordGem(profile[player],carry.Gem,"steal")
 						local prof = profile[player]
 						if prof then
@@ -6766,6 +6781,24 @@ processPending = function(plot)
 	end
 end
 
+-- Both login and a confirmed in-game join use this non-yielding grant.
+function Social.GroupReward(player)
+	local p=profile[player]
+	local gems=getStat(player,"Gems")
+	if not p or not gems or not saveAllowed[player] then return {ok=false,msg="Rewards are unavailable right now."} end
+	groupMember[player]=true
+	player:SetAttribute("GroupOfferReady",nil)
+	if p.GroupRewardClaimed then return {ok=true,msg="Already claimed - you still get 3% faster unboxing!"} end
+	local amount=SNOW.gemReward(player,GROUP_REWARD_CASH)
+	p.GroupRewardClaimed=true
+	gems.Value+=amount
+	table.insert(p.PendingCrates,GROUP_REWARD_CRATE)
+	local msg="Thanks for joining! +"..amount.." Gems, a "..RARITIES[GROUP_REWARD_CRATE].Name.." Crate and 3% faster unboxing"
+	notify(player,msg)
+	task.defer(Social.SaveFavorite,player)
+	return {ok=true,msg=msg}
+end
+
 -- Runs after a player's save loads: VIP gamepass and group checks
 local function checkPerks(player)
 	local prof = profile[player]
@@ -6792,20 +6825,9 @@ local function checkPerks(player)
 	end
 	if GROUP_ID ~= 0 then
 		local ok, inGroup = pcall(function()
-			return player:IsInGroup(GROUP_ID)
+			return player:IsInGroupAsync(GROUP_ID)
 		end)
-		if ok and inGroup then
-			groupMember[player] = true
-			if not prof.GroupRewardClaimed then
-				prof.GroupRewardClaimed = true
-				local gems = getStat(player, "Gems")
-				if gems then
-					gems.Value += SNOW.gemReward(player, GROUP_REWARD_CASH)
-				end
-				table.insert(prof.PendingCrates, GROUP_REWARD_CRATE)
-				notify(player, "Thanks for joining the group! +" .. SNOW.gemReward(player, GROUP_REWARD_CASH) .. " Gems, an " .. RARITIES[GROUP_REWARD_CRATE].Name .. " crate and 3% faster unboxing")
-			end
-		end
+		if ok and inGroup and profile[player]==prof then Social.GroupReward(player) end
 	end
 	checkVipGem(player)
 end
@@ -8229,15 +8251,26 @@ do
 		end
 		return tostring(math.floor(n))
 	end
+	-- Capture lifetime totals once, including any pre-reset offline payout.
+	-- Donators continue to rank by the original lifetime Robux total.
+	function SNOW.StartBoards(p)
+		p.BoardStartV2=p.BoardStartV2 or {TotalEarned=p.TotalEarned or 0,Playtime=p.Playtime or 0}
+	end
+	function SNOW.BoardScore(p,key)
+		if key=="RobuxSpent" then return math.floor(p.RobuxSpent or 0) end
+		local start=p.BoardStartV2 and p.BoardStartV2[key]
+		if start==nil then return 0 end
+		return math.max(0,math.floor((p[key] or 0)-start))
+	end
 	-- Side = where the #1 player's statue goes on top of the board (-1 left corner, 0 middle, 1 right corner)
-	local earningsStore = DataStoreService:GetOrderedDataStore("LB_TotalEarned_v1")
+	local earningsStore = DataStoreService:GetOrderedDataStore("LB_TotalEarned_v2")
 	local LEADERBOARDS = {
 		{ Key = "TotalEarned", Title = "TOP EARNERS", Tag = "#1 Earner", Color = Color3.fromRGB(255, 205, 70), Side = -1, Pose = "Sit",
 			Store = earningsStore, Format = function(v) return "$" .. short(v) end },
 		{ Key = "RobuxSpent", Title = "TOP DONATORS", Tag = "#1 Donator", Color = Color3.fromRGB(110, 235, 130), Side = 0, Pose = "Stand",
 			Store = DataStoreService:GetOrderedDataStore("LB_RobuxSpent_v1"), Format = function(v) return "R$ " .. short(v) end },
 		{ Key = "Playtime", Title = "TOP PLAYTIME", Tag = "#1 Playtime", Color = Color3.fromRGB(195, 140, 255), Side = 1, Pose = "Sit",
-			Store = DataStoreService:GetOrderedDataStore("LB_Playtime_v1"), Format = function(v) return string.format("%dh %02dm", math.floor(v/3600), math.floor(v/60)%60) end },
+			Store = DataStoreService:GetOrderedDataStore("LB_Playtime_v2"), Format = function(v) return string.format("%dh %02dm", math.floor(v/3600), math.floor(v/60)%60) end },
 	}
 	local RANK_COLORS = { Color3.fromRGB(255, 200, 50), Color3.fromRGB(200, 205, 215), Color3.fromRGB(215, 135, 75) }
 
@@ -8492,7 +8525,7 @@ do
 		end
 	end)
 
-	-- Admin wipes (/wipe, /wipeid) take the player off every board too
+	-- Admin wipes remove only earnings and playtime.
 	SNOW.ClearLeaderboards = function(userId)
 		for _, lb in ipairs(LEADERBOARDS) do
 			if lb.Key ~= "RobuxSpent" then -- Robux spent is kept, so they stay on Top Donators
@@ -8501,7 +8534,7 @@ do
 		end
 	end
 	local cleared = {} -- ["userId:Key"] = true once a 0 has been taken off the board this server
-	-- Lifetime earnings only go up. Explicit wipes clear the entry separately.
+	-- Earnings since the reset only go up. Explicit wipes clear the entry separately.
 	SNOW.PushEarnings = function(player, total)
 		local ok, err = pcall(function()
 			earningsStore:UpdateAsync(tostring(player.UserId), function(previous)
@@ -8518,7 +8551,7 @@ do
 			local prof = profile[player]
 			if prof and saveAllowed[player] then
 				for _, lb in ipairs(LEADERBOARDS) do
-					local value = math.floor(prof[lb.Key] or 0)
+					local value = SNOW.BoardScore(prof,lb.Key)
 					local id = player.UserId .. ":" .. lb.Key
 					if lb.Key == "TotalEarned" then
 						if value > 0 then SNOW.PushEarnings(player, value) end
@@ -8562,7 +8595,7 @@ do
 						local p = profile[member]
 						if p and saveAllowed[member] then
 							local key = tostring(member.UserId)
-							local score = math.floor(p.TotalEarned or 0)
+							local score = SNOW.BoardScore(p,lb.Key)
 							if score > (byId[key] or 0) then byId[key] = score end
 						end
 					end
@@ -8902,23 +8935,18 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 	end
 	if action == "ClaimGroup" then
 		local prof = profile[player]
-		if GROUP_ID == 0 or not prof then return { ok = false, msg = "Group reward isn't set up yet" } end
+		if GROUP_ID == 0 or not prof or not saveAllowed[player] then return { ok = false, msg = "Group rewards unavailable" } end
 		if not onCooldown("groupclaim" .. player.UserId, 5) then
 			local ok, groups = pcall(function() return game:GetService("GroupService"):GetGroupsAsync(player.UserId) end)
 			local inGroup = false
 			if ok and groups then
 				for _, g in ipairs(groups) do if g.Id == GROUP_ID then inGroup = true end end
 			end
-			if not inGroup then return { ok = false, msg = "Join the group first, then press Claim" } end
-			groupMember[player] = true
-			if prof.GroupRewardClaimed then return { ok = true, msg = "Already claimed - you still get 3% faster unboxing!" } end
-			prof.GroupRewardClaimed = true
-			local gems = getStat(player, "Gems")
-			if gems then gems.Value += SNOW.gemReward(player, GROUP_REWARD_CASH) end
-			table.insert(prof.PendingCrates, GROUP_REWARD_CRATE)
-			return { ok = true, msg = "Thanks for joining! +" .. SNOW.gemReward(player, GROUP_REWARD_CASH) .. " Gems, an " .. RARITIES[GROUP_REWARD_CRATE].Name .. " crate and 3% faster unboxing" }
+			if not inGroup then return { ok = false, retry=true, msg = "Membership not confirmed yet. Join the group and try Claim again." } end
+			if profile[player]~=prof then return {ok=false} end
+			return Social.GroupReward(player)
 		end
-		return { ok = false, msg = "One moment..." }
+		return { ok = false, retry=true, msg = "One moment..." }
 	end
 	if action == "GetState" then
 		return { ok = true, state = shopState(player) }
@@ -9147,7 +9175,7 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 			if gem and slot then
 				table.remove(bag, k)
 				plot.StandGems[slot] = gem
-				Social.Onboard(player,5)
+				Social.TryGroupOffer(player,true)
 				showStandGem(plot, slot)
 				refreshSign(plot)
 				message = gemName(gem) .. " placed on stand #" .. slot
@@ -9679,10 +9707,11 @@ local function loadPlayer(player)
 				dailyLogin(player)
 			end
 		end)
-		task.spawn(checkPerks, player)
+		if newPlayer then profile[player].GroupOfferStage="waiting" end
 		player:SetAttribute("Catalysts",profile[player].Catalysts or 0)
 		player:SetAttribute("InstantUnboxCredits",profile[player].InstantUnboxCredits or 0)
 		saveAllowed[player] = true
+		task.spawn(checkPerks, player)
 		Social.BeginOnboarding(player,newPlayer)
 		task.defer(Social.ReadInvites,player)
 		-- Stand and offline earnings are counted at accrual. Other wallet gains
@@ -9727,6 +9756,7 @@ local function loadPlayer(player)
 	end
 	dataLoaded[player] = true
 	autoClaim(player)
+	if ok and profile[player] then SNOW.StartBoards(profile[player]) end
 end
 
 -- Preserve donations committed by another save or server while a player was leaving.
@@ -9785,6 +9815,7 @@ local function savePlayer(player, leaving)
 		return store:UpdateAsync(keyFor(player), function(old)
 			if old and old.Profile then
 				if old.Profile.StarterBought and not data.Profile.StarterBought then return nil end
+				if old.Profile.GroupRewardClaimed and not data.Profile.GroupRewardClaimed then return nil end
 				if (old.Profile.CollectorRevision or 0)>(data.Profile.CollectorRevision or 0) then return nil end
 				if (old.Profile.StoreMythicRevision or 0)>(data.Profile.StoreMythicRevision or 0) then return nil end
 				for key in pairs(old.Profile.StoreMythicReceipts or {}) do
@@ -9834,8 +9865,9 @@ local function savePlayer(player, leaving)
 			Social.MailSaved[player]=seq
 			task.spawn(Social.Mail.ack,userId,seq)
 		end
-		if leaving and saveAllowed[player] and (data.Profile.TotalEarned or 0) > 0 then
-			SNOW.PushEarnings(player, math.floor(data.Profile.TotalEarned))
+		if leaving and saveAllowed[player] then
+			local earned=SNOW.BoardScore(data.Profile,"TotalEarned")
+			if earned>0 then SNOW.PushEarnings(player,earned) end
 		end
 		print("[GemTycoon] Saved " .. player.Name .. ": $" .. formatNumber(data.Cash) .. ", " .. formatNumber(data.Gems) .. " gems")
 		return true

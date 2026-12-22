@@ -27,6 +27,16 @@ The 21 client files live under StarterPlayerScripts/StarterPlayerScripts on disk
 
 The inventory and direct import checks use tests/scripts.json. They cover the current literal require patterns. Runtime remotes, instance properties and module execution still need Studio verification.
 
+## Group offer and rewards
+
+Only a new save starts with `GroupOfferStage` set to `waiting`. The first stand placement, including automatic placement after unboxing, switches it to `placed`. Once the player has also collected cash, the server consumes the offer. RewardsUI waits for the tutorial's closing hint to disappear and checks membership before showing Join and Later. Later dismisses the one-time offer. The regular Rewards panel remains available.
+
+Both Join buttons use the native group prompt. A successful join starts a server-verified claim with two retries for membership delays. Login and manual claims share the same one-time grant of 50 Gems and one Rare Crate. Double Gems still applies. Run `tests/group-boards.luau` in Edit for mocked membership and ranking checks.
+
+## Plaza rankings
+
+Top Earners and Top Playtime use `LB_TotalEarned_v2` and `LB_Playtime_v2`. `BoardStartV2` saves each player's lifetime totals once after their first load and offline payout on the new version. Subsequent rankings use the difference from those totals. Personal records, playtime rewards and title progress continue to use lifetime values. Top Donators keeps the unchanged `LB_RobuxSpent_v1` store and lifetime score.
+
 ## Studio checks still needed
 
 1. In a separate test place with isolated data, verify which scripts run and check Output on join.
