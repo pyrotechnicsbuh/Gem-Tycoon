@@ -16,6 +16,22 @@ The launcher uses Codex's bundled Node when available, with node on PATH as a fa
 
 Review git diff, test affected behavior in an isolated Studio copy, then stage just the intended files and commit. Avoid production DataStore writes or real purchases for tests. A local Git checkpoint stays on this PC.
 
+## Onboarding analytics
+
+GemTycoonMain starts the Roblox onboarding funnel only after a successful load with no existing player save. The server records these actions once and saves progress across sessions.
+
+1. Joined
+2. Picked up first crate
+3. Put it on the workbench
+4. Opened it
+5. Put a gem on a stand
+6. Collected first cash
+7. Tried to steal
+
+Automatic placement after opening counts for step 5. Step 6 requires taking earnings from the collection pad. Step 7 includes free and paid attempts even if the player never brings the loot home. Early actions wait for the missing steps because Roblox fills in skipped steps automatically.
+
+Studio skips live submissions. Run `tests/coin-onboarding.luau` in Edit with a mock analytics service to check event order, duplicate actions, rejoining and legacy saves. Check delivery in Creator Hub after publishing.
+
 ## Find a change
 
 - [Server dependencies and Studio checks](ARCHITECTURE.md)

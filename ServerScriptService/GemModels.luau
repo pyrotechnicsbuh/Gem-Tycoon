@@ -1603,7 +1603,7 @@ do
 		b:part("Cylinder",V(.15,.769,.769),cf*ANG(0,0,1.57),coal)
 		for _,s in ipairs({-1,1}) do b:pyramid(cf*CF(0,.11,0)*ANG(0,0,s*1.2),.135,.35,s==1 and c or gold) end
 	end
-	MODELS.AncientCoin=function(b,c)
+	MODELS.CollectorCoin=function(b,c)
 		for i=0,2 do
 			local cf=CF((i-1)*.075,i*.19-.19,0)*ANG(0,0,1.57)
 			b:part("Cylinder",V(.16,.76,.76),cf,c,M.Metal,{Tint=true})

@@ -12,10 +12,11 @@ function requirements(text = source) {
     .map(m=>({name:m[1], remaining:1, total:0}))
   const gems = new Map()
   const roster = block('GEMS')
-  // Match Studio's effective roster. The later AncientCoin entry replaces the earlier one.
   const entries = [...roster.matchAll(/^\s*(\w+)\s*=\s*\{([^{}]*)\}/gm)]
-  const effective = new Map(entries.map(([,id,row])=>[id,row]))
-  for (const [id,row] of effective) {
+  const seen = new Set()
+  for (const [,id,row] of entries) {
+    assert(!seen.has(id),'Duplicate gem ID: '+id)
+    seen.add(id)
     if (/\bExclusive\s*=\s*true/.test(row)) continue
     const number = k=>Number(row.match(new RegExp('\\b'+k+'\\s*=\\s*([\\d.eE+-]+)\\s*(?:,|$)'))?.[1])
     const tier = tiers[number('Rarity')-1]

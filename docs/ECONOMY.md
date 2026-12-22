@@ -75,7 +75,13 @@ Each successful arrival adds one silent world crate outside the normal cap. It e
 
 Run node simulations/prestige.cjs for exact independent base-roll odds. Each row assumes no copy in inventory and repeated openings of that specific crate. Secret checks reduce the remaining regular probability. Median and P90 give the minimum openings for 50% and 90% cumulative success. No random sampling, seed or sampling uncertainty applies. These are individual item counts, excluding boosts, crate acquisition, pity, event changes, theft, other requirements, cash and elapsed time.
 
-Prestige 9 Pharaoh's Mask takes 46 Ancient openings at the median and 153 at P90. Compare live time to acquire crates and time waiting on cash before tuning. The server defines AncientCoin twice. Studio uses the later Collector entry, which the report mirrors. Changing that ID could affect saved inventory and needs a separate review.
+Prestige 9 Pharaoh's Mask takes 46 Ancient openings at the median and 153 at P90. Compare live time to acquire crates and time waiting on cash before tuning.
+
+## Coin IDs and existing saves
+
+The Uncommon crate rolls Ancient Coin (`AncientCoin`, Secret, $1,200/s) at a base chance of 1 in 10,000 before its regular pool. Collector's Cache retains the three-coin stack as Collector Coin (`CollectorCoin`, Common, weight 25, $3,500/s).
+
+Before the split, only the Cache coin was obtainable under `AncientCoin`. On load, profiles without `CoinIdsV2` move that ID on stands, in backpacks, in pending rewards and in the gem index to `CollectorCoin`. The next save keeps the marker so new Secrets survive future loads. Outstanding admin mail carries its own version check. Publish both scripts together and restart old servers to keep older code from loading the new IDs.
 
 ## Shared server milestones
 

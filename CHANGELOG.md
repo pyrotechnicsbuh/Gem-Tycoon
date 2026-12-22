@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Restored the Uncommon crate's Ancient Coin Secret and separated its model from the Collector Coin stack. Existing Cache coins keep their income and collection credit.
+- Fixed the base sign to show “1 like” both on refresh and after a vote.
+- Added a server-side onboarding funnel for new players from joining through the first steal attempt. Progress carries across sessions.
+
 ## 2026-12-18
 
 - Added Rewards → Invite Friends with cross-server progress, one-time claims at 3, 5 and 10 friends, a base cash timer and the Trendsetter title at 10.

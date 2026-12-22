@@ -318,7 +318,7 @@ local GEMS = {
 		Color = Color3.fromRGB(255, 235, 160), Hint = "The purest ore there is." },
 
 	BrokenCompass = {Rarity=13, DisplayName="Broken Compass", Income=3000, Color=Color3.fromHex("C76A56"), Look="Gem", Tier="Common", Weight=30},
-	AncientCoin = {Rarity=13, DisplayName="Ancient Coin", Income=3500, Color=Color3.fromHex("F5B751"), Look="Gem", Tier="Common", Weight=25},
+	CollectorCoin = {Rarity=13, DisplayName="Collector Coin", Income=3500, Color=Color3.fromHex("F5B751"), Look="Gem", Tier="Common", Weight=25},
 	JadeScarab = {Rarity=13, DisplayName="Jade Scarab", Income=4500, Color=Color3.fromHex("45D7AE"), Look="Gem", Tier="Uncommon", Weight=15},
 	RoyalSeal = {Rarity=13, DisplayName="Royal Seal", Income=5500, Color=Color3.fromHex("ED5A69"), Look="Gem", Tier="Uncommon", Weight=12},
 	EnchantedHourglass = {Rarity=13, DisplayName="Enchanted Hourglass", Income=8000, Color=Color3.fromHex("9CD5FF"), Look="Gem", Tier="Rare", Weight=8},
@@ -997,11 +997,22 @@ do
 	end
 	function SNOW.CleanSavedGems(data)
 		local p=data.Profile or {}
+		-- Before the split, the Cache definition shadowed the Secret. Only
+		-- unversioned saves use AncientCoin for the stack of Collector coins.
+		local legacy=not p.CoinIdsV2
 		for _,group in ipairs({(data.Plot and data.Plot.StandGems) or {},p.Backpack or {},p.PendingGems or {},p.ReelBackpack or {}}) do
 			for _,gem in pairs(group) do
-				if type(gem)=="table" then gem.Mutation=SNOW.UniqueMutations(gem.Mutation) end
+				if type(gem)=="table" then
+					if legacy and gem.Id=="AncientCoin" then gem.Id="CollectorCoin" end
+					gem.Mutation=SNOW.UniqueMutations(gem.Mutation)
+				end
 			end
 		end
+		if legacy and p.Found and p.Found.AncientCoin then
+			p.Found.CollectorCoin=true
+			p.Found.AncientCoin=nil
+		end
+		p.CoinIdsV2=true
 	end
 end
 
@@ -2315,6 +2326,43 @@ local bloodMoonActive = false
 local titleHooks = {} -- filled in by the TITLES section further down
 -- Social: friends boost counts and the server-wide luck boost
 local Social = { Friends = {}, ServerLuckUntil = 0 }
+-- One server-owned onboarding funnel. A nil mask means an existing player
+-- who joined before instrumentation, or a profile that hasn't loaded yet.
+do
+	local analytics=game:GetService("AnalyticsService")
+	local studio=game:GetService("RunService"):IsStudio()
+	local steps={"Joined","Picked up first crate","Put it on the workbench","Opened it",
+		"Put a gem on a stand","Collected first cash","Tried to steal"}
+
+	function Social.Onboard(player,step)
+		local p=profile[player]
+		if studio or not p or not saveAllowed[player] or not p.OnboardingSeen then return end
+		if step then
+			if step<=(p.OnboardingStep or 0) then return end
+			p.OnboardingSeen=bit32.bor(p.OnboardingSeen,bit32.lshift(1,step-1))
+		end
+		-- Roblox fills skipped steps automatically. Hold early actions until
+		-- every previous action has really happened, including across rejoins.
+		for i=(p.OnboardingStep or 0)+1,#steps do
+			if not bit32.btest(p.OnboardingSeen,bit32.lshift(1,i-1)) then break end
+			local ok,err=pcall(function()
+				analytics:LogOnboardingFunnelStepEvent(player,i,steps[i])
+			end)
+			if not ok then
+				warn("Onboarding step failed",i,err)
+				break
+			end
+			p.OnboardingStep=i
+		end
+	end
+
+	function Social.BeginOnboarding(player,newPlayer)
+		local p=profile[player]
+		if studio or not p or not saveAllowed[player] then return end
+		if newPlayer and p.OnboardingSeen==nil then p.OnboardingSeen=1 end
+		Social.Onboard(player) -- flush Joined or resume an interrupted submission
+	end
+end
 -- Stash upgrades: slot 3 for Gems, slot 4 for Robux (Developer Product; 0 = not for sale yet). Kept through prestige.
 Social.STASH_GEMS_PRICE = 7500
 Social.STASH_ROBUX_PRICE = 129
@@ -3124,6 +3172,10 @@ for attribute in pairs(Social.BaseDecor.Events) do
 	end)
 end
 
+function Social.BaseLikeText(name,likes)
+	return name .. "'s base\n" .. likes .. (likes==1 and " like" or " likes")
+end
+
 local function refresh(plot)
 	local claimed = plot.Owner ~= nil
 	local ownerId = claimed and plot.Owner.UserId or 0
@@ -3165,7 +3217,7 @@ local function refresh(plot)
 	setShown(plot.ClaimPad, not claimed)
 	if plot.LikeLabel then
 		local ownerProf = claimed and profile[plot.Owner]
-		plot.LikeLabel.Text = claimed and (plot.Owner.DisplayName .. "'s base\n" .. ((ownerProf and ownerProf.Likes) or 0) .. " likes") or ""
+		plot.LikeLabel.Text = claimed and Social.BaseLikeText(plot.Owner.DisplayName, ownerProf and ownerProf.Likes or 0) or ""
 		plot.LikePrompt:SetAttribute("Active", claimed)
 	end
 
@@ -3542,6 +3594,7 @@ local function startCarry(player, carry, part)
 
 	carry.Part = part
 	carrying[player] = carry
+	if carry.Kind=="Crate" then Social.Onboard(player,2) end
 	if carry.Kind=="Crate" and player.Character then
 		local hum=player.Character:FindFirstChildOfClass("Humanoid")
 		if hum then hum:UnequipTools() end
@@ -3652,6 +3705,7 @@ local function freeStealGem(thief, plot, i)
 	local gem = plot.StandGems[i]
 	if not gem or SNOW.Unrevealed[gem] or carrying[thief] or not canStealFrom(thief, plot) then return end
 	if GEMS[gem.Id].NoSteal then return end
+	Social.Onboard(thief,7)
 	if not firstFreeStand(plotOf[thief]) and not backpackRoom(thief) then
 		shopEvent:FireClient(thief, "Notify", "Your stands and backpack are full")
 		return
@@ -3669,6 +3723,7 @@ local function freeStealCrate(thief, plot, i)
 	if not state or state.StoreTicket or state.Opening or carrying[thief] or not canStealFrom(thief, plot) then return end
 	if not getRoot(thief) then return end
 
+	Social.Onboard(thief,7)
 	plot.Benches[i] = nil
 	updateBench(plot, i)
 	local part = makeCratePart(state.Rarity, nil)
@@ -3710,6 +3765,7 @@ local function grantPaidSteal(thief, p)
 		local slot = firstFreeStand(myPlot)
 		if slot then
 			myPlot.StandGems[slot] = gem
+			Social.Onboard(thief,5)
 			showStandGem(myPlot, slot)
 		else
 			local prof = profile[thief]
@@ -3751,6 +3807,7 @@ local function requestPaidSteal(thief, plot, kind, slot, stash)
 		return
 	end
 
+	Social.Onboard(thief,7)
 	-- Use a saved credit first (from an earlier purchase that couldn't be delivered)
 	local creditAttr = kind .. "StealCredits"
 	local credits = thief:GetAttribute(creditAttr) or 0
@@ -3820,6 +3877,7 @@ local function onBench(plot, i, player)
 			RewardPaid=carry.RewardPaid, Rarity = carry.Rarity,
 			Duration=carry.Duration, EndsAt = carry.EndsAt or (os.time() + unboxTime(plot, carry.Rarity)),
 		}
+		Social.Onboard(player,3)
 		updateBench(plot, i)
 		if carry.FromPlot then
 			refreshSign(carry.FromPlot)
@@ -3924,6 +3982,8 @@ local function onBench(plot, i, player)
 			table.insert(prof.ReelBackpack,gem)
 		end
 		plot.Benches[i] = nil
+		Social.Onboard(player,4)
+		if slot then Social.Onboard(player,5) end
 		Social.RecordGem(prof,gem,"pull")
 		markFound(player, gem.Id)
 		markMutations(player, gem)
@@ -4167,7 +4227,7 @@ local function buildPlot(index)
 		end
 		prof.LikedDay[key] = today()
 		ownerProf.Likes = (ownerProf.Likes or 0) + 1
-		plot.LikeLabel.Text = owner.DisplayName .. "'s base\n" .. ownerProf.Likes .. " likes"
+		plot.LikeLabel.Text = Social.BaseLikeText(owner.DisplayName, ownerProf.Likes)
 		shopEvent:FireClient(player, "Notify", "You liked " .. owner.DisplayName .. "'s base!")
 		shopEvent:FireClient(owner, "Notify", player.DisplayName .. " liked your base!")
 	end)
@@ -4233,6 +4293,7 @@ local function buildPlot(index)
 					table.remove(prof.Backpack, k)
 					held:Destroy()
 					plot.StandGems[i] = gem
+					Social.Onboard(player,5)
 					showStandGem(plot, i)
 					updateStandPrompts(plot, i)
 					refreshSign(plot)
@@ -4845,6 +4906,7 @@ local function buildPlot(index)
 		steal.Triggered:Connect(function(thief)
 			local stash = stashOf()
 			if not stash or stash[k] == 0 or (plot.StoreStash and plot.StoreStash[k]) or carrying[thief] or not canStealFrom(thief, plot) or not getRoot(thief) then return end
+			Social.Onboard(thief,7)
 			local rarity = stash[k]
 			local paid=plot.StashPaid(k)
 			plot.SetStash(k,0)
@@ -4871,6 +4933,7 @@ local function buildPlot(index)
 		plot.PadTransfer += amount
 		cash.Value += amount
 		plot.Stored -= amount
+		Social.Onboard(player,6)
 		local prof=profile[player]
 		if prof and not prof.TutorialDone then
 			prof.TutorialDone=true
@@ -5582,6 +5645,7 @@ task.spawn(function()
 					elseif slot then
 						endCarry(player)
 						myPlot.StandGems[slot] = carry.Gem
+						Social.Onboard(player,5)
 						Social.RecordGem(profile[player],carry.Gem,"steal")
 						local prof = profile[player]
 						if prof then
@@ -9083,6 +9147,7 @@ shopFunction.OnServerInvoke = function(player, action, itemId, extra)
 			if gem and slot then
 				table.remove(bag, k)
 				plot.StandGems[slot] = gem
+				Social.Onboard(player,5)
 				showStandGem(plot, slot)
 				refreshSign(plot)
 				message = gemName(gem) .. " placed on stand #" .. slot
@@ -9408,6 +9473,7 @@ SNOW.WipeSave = function(key,spent)
 					FavoriteRewardClaimed=p.FavoriteRewardClaimed,
 					XmasNiceList2026=p.XmasNiceList2026,
 					InviteTier=p.InviteTier,
+					OnboardingSeen=p.OnboardingSeen, OnboardingStep=p.OnboardingStep,
 					Titles=p.InviteTier==10 and {Trendsetter=true} or nil,
 					AdminPasses = p.AdminPasses,
 					GiftedPasses = p.GiftedPasses,             -- passes gifted by players or given by an admin (/pass)
@@ -9499,6 +9565,7 @@ local function loadPlayer(player)
 	if not player.Parent then return end
 
 	if ok then
+		local newPlayer=data==nil
 		data = data or {}
 		SNOW.CleanSavedGems(data)
 		-- Resolve 2x Gems before login rewards and plot activity can start.
@@ -9535,6 +9602,7 @@ local function loadPlayer(player)
 			savedProfile.ReelBackpack=nil
 		end
 		profile[player] = {
+			CoinIdsV2 = true,
 			LastSpin = savedProfile.LastSpin or 0,
 			VipFromSpin = savedProfile.VipFromSpin == true,
 			VipGemGiven = savedProfile.VipGemGiven == true,
@@ -9615,6 +9683,7 @@ local function loadPlayer(player)
 		player:SetAttribute("Catalysts",profile[player].Catalysts or 0)
 		player:SetAttribute("InstantUnboxCredits",profile[player].InstantUnboxCredits or 0)
 		saveAllowed[player] = true
+		Social.BeginOnboarding(player,newPlayer)
 		task.defer(Social.ReadInvites,player)
 		-- Stand and offline earnings are counted at accrual. Other wallet gains
 		-- (selling, rewards and purchases) still count when the wallet changes.
@@ -9725,6 +9794,10 @@ local function savePlayer(player, leaving)
 				if (old.Profile.GiftRevision or 0)>(data.Profile.GiftRevision or 0) then return nil end
 				if (old.Profile.XmasRevision or 0)>(data.Profile.XmasRevision or 0) then return nil end
 				if (old.Profile.InviteTier or 0)>(data.Profile.InviteTier or 0) then return nil end
+				if old.Profile.OnboardingSeen then
+					data.Profile.OnboardingSeen=bit32.bor(data.Profile.OnboardingSeen or 0,old.Profile.OnboardingSeen)
+					data.Profile.OnboardingStep=math.max(data.Profile.OnboardingStep or 0,old.Profile.OnboardingStep or 0)
+				end
 				-- Reject older snapshots and never change a committed gift's recipient.
 				for id, value in pairs(old.Profile.StoreReceipts or {}) do
 					if data.Profile.StoreReceipts[id] ~= value then return nil end
@@ -10474,6 +10547,7 @@ do
 		elseif kind=="gem" then
 			g.id=findGemId(arg)
 			if not g.id then return end
+			if g.id=="AncientCoin" then g.coinIdsV2=true end
 			local flags={}
 			for i=3,#args do
 				local m=args[i]:sub(1,1):upper()..args[i]:sub(2):lower()
@@ -10508,6 +10582,12 @@ do
 		if g.label then return g end
 	end
 	local function grant(player,prof,g,silent)
+		-- Offline gift mail can predate the recipient's profile migration.
+		if g.kind=="gem" and g.id=="AncientCoin" and not g.coinIdsV2 then
+			g=table.clone(g)
+			g.id="CollectorCoin"
+			g.label=gemName({Id=g.id,Mutation=g.mutation})
+		end
 		if g.kind=="starterpack" then
 			if player:GetAttribute("StarterPending") and not prof.StarterBought then
 				return false,"Starter Pack purchase in progress"

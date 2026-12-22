@@ -1,10 +1,18 @@
 const assert = require('node:assert/strict')
 const {model,simulate,source}=require('../simulations/economy.cjs')
-const {existsSync}=require('node:fs')
+const {existsSync,readFileSync}=require('node:fs')
 const {join}=require('node:path')
 let passed=0
 function test(label,fn){fn(); console.log('PASS',label); passed++}
 const {pool,prestige}=model()
+test('gem definitions and models cannot shadow another gem',()=>{
+  const {requirements}=require('../simulations/prestige.cjs')
+  assert.throws(()=>requirements(source.replace(/\bCollectorCoin\s*=\s*\{/, 'AncientCoin = {')),/Duplicate gem ID: AncientCoin/)
+  const models=readFileSync(join(__dirname,'../ServerScriptService/GemModels.luau'),'utf8')
+  const ids=[...models.matchAll(/\bMODELS\.(\w+)\s*=/g)].map(m=>m[1])
+  assert.equal(new Set(ids).size,ids.length,'Duplicate gem model ID')
+  assert(ids.includes('AncientCoin') && ids.includes('CollectorCoin'))
+})
 test('ordinary crate roster and top three rates',()=>{
   assert.deepEqual(pool.map(t=>t.name),['Celestial','Ancient','Divine','Common','Uncommon','Rare','Epic','Legendary','Mythic'])
   assert.deepEqual(pool.slice(0,3).map(t=>t.p),[.003,.0008,.00015])
@@ -66,7 +74,8 @@ test('direct module imports resolve in the synced tree',()=>{
 test('prestige requirements and exact base-roll percentiles',()=>{
   const rows=require('../simulations/prestige.cjs').requirements()
   assert.deepEqual(prestige.map((_,i)=>rows.filter(r=>r.level===i+1).length),[1,2,2,2,2,2,2,2,2,2])
-  assert.equal(rows[0].p,.15)
+  assert.equal(rows[0].gem,'IronOre')
+  assert.equal(rows[0].p,(1-.0001)*.15)
   const mask=rows.find(r=>r.gem==='PharaohsMask')
   assert.deepEqual([mask.level,mask.crate,mask.median,mask.p90],[9,'Ancient',46,153])
   for(const {p,median,p90} of rows){
