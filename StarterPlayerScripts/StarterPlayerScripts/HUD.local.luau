@@ -139,6 +139,48 @@ end
 local cashText = box(-134, Color3.fromRGB(110, 235, 120), "$")
 local gemsText = box(-98, Color3.fromRGB(110, 190, 255), "\u{25C6}")
 
+-- Uncollected pad income stays separate from the wallet.
+do
+	local cash=cashText.Parent
+	local ready=Instance.new("TextLabel")
+	ready.Name="Uncollected"
+	ready.AnchorPoint=Vector2.new(.5,.5)
+	ready.Position=UDim2.new(.5,0,1,13)
+	ready.Size=UDim2.new(1,0,0,22)
+	ready.BackgroundColor3=Color3.fromRGB(44,34,26)
+	ready.TextColor3=Color3.fromRGB(255,221,104)
+	ready.Font=Enum.Font.GothamBold
+	ready.TextScaled=true
+	Instance.new("UITextSizeConstraint",ready).MaxTextSize=14
+	Instance.new("UICorner",ready).CornerRadius=UDim.new(0,7)
+	ready.Parent=cash
+	local scale=Instance.new("UIScale",ready)
+	local bounce=game:GetService("TweenService"):Create(scale,TweenInfo.new(.32,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1})
+	local previous=0
+	local function update()
+		local n=player:GetAttribute("UncollectedCash") or 0
+		ready.Visible=n>0
+		ready.Text="Collect $"..short(n)
+		-- Compress the two counters together on short landscape screens.
+		local k=math.clamp((gui.AbsoluteSize.Y*.5-82)/96,.55,1)
+		cash.UIScale.Scale=k
+		gemsText.Parent.UIScale.Scale=k
+		cash.Position=UDim2.new(0,10,.5,-82-(n>0 and 76 or 52)*k)
+		gemsText.Parent.Position=UDim2.new(0,10,.5,-82-16*k)
+		if n>previous then
+			bounce:Cancel()
+			scale.Scale=.91
+			bounce:Play()
+		end
+		previous=n
+	end
+	Instance.new("UIScale",cash)
+	Instance.new("UIScale",gemsText.Parent)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(update) end)
+	player:GetAttributeChangedSignal("UncollectedCash"):Connect(update)
+	update()
+end
+
 local function hook(name, label, prefix)
 	local stats = player:WaitForChild("Stats")
 	local value = stats:WaitForChild(name)

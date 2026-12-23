@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Raised normal, crate and theft movement speeds to 20, 16 and 14. The first wall picker now shows four colors while Sand and Charcoal remain free.
+- Added uncollected cash below the wallet, ten ground cash pickups and two Gem pickups. A claimed slot refills after 20 seconds. Ground Gems are limited to 50 per UTC day.
+- Moved the first workbench beside the entrance and upgrade pads toward the back. Saved bench slots stay the same.
+
 - Added a one-time group invitation after the first gem placement and tutorial completion. Joining through RewardsUI automatically claims 50 Gems and a Rare Crate once membership is confirmed.
 - Restored all-time Top Earners and Top Playtime rankings, including progress earned after the reset. Top Donators is unchanged.
 

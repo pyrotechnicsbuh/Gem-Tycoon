@@ -120,9 +120,9 @@ local ADMINS = { [803924825] = true, [256444] = true } -- User IDs only. A group
 
 -- Stealing
 local STEAL_HOLD = 2              -- seconds to hold E to steal
-local NORMAL_WALKSPEED = 16
-local CARRY_WALKSPEED = 13        -- carrying a crate from the field
-local STEAL_WALKSPEED = 11        -- carrying stolen loot (slower, so owners can catch you)
+local NORMAL_WALKSPEED = 20
+local CARRY_WALKSPEED = 16        -- carrying a crate from the field
+local STEAL_WALKSPEED = 14        -- carrying stolen loot (slower, so owners can catch you)
 local CATCH_DISTANCE = 0          -- owner this close to a thief = loot snaps back (0 = off, use the Stick)
 local STICK_RANGE = 7             -- how far the Stick reaches
 local STICK_COOLDOWN = 2.5        -- seconds between swings
@@ -419,12 +419,12 @@ local SHOP_ITEMS = {
 	{ Id="Stairs_Piano", Slot="StairStyle", Name="Piano Keys", Material="SmoothPlastic", Color=rgb(250,239,210), Accent=rgb(31,27,42), Price=36000000, Currency="Cash" },
 	{ Id="Tower_Beacon", Slot="TowerStyle", Name="Harbor Beacon", Material="Concrete", Color=rgb(244,235,213), Price=420000000, Currency="Cash" },
 	{ Id="Path_Comet", Slot="PathStyle", Name="Meteor Shower", Material="Basalt", Color=rgb(32,37,67), Price=260000000, Currency="Cash" },
-	-- Wall paint (first 6 are the free starter colors)
+	-- All six are free. Only the four flagged colors appear on first claim.
 	{ Id = "Wall_SlateBlue", Slot = "WallColor", Name = "Slate Blue",   Color = rgb(95, 110, 140),  Price = 0, Starter = true },
 	{ Id = "Wall_BrickRed",  Slot = "WallColor", Name = "Brick Red",    Color = rgb(150, 60, 50),   Price = 0, Starter = true },
 	{ Id = "Wall_Forest",    Slot = "WallColor", Name = "Forest Green", Color = rgb(60, 110, 70),   Price = 0, Starter = true },
-	{ Id = "Wall_Sand",      Slot = "WallColor", Name = "Sand",         Color = rgb(205, 185, 140), Price = 0, Starter = true },
-	{ Id = "Wall_Charcoal",  Slot = "WallColor", Name = "Charcoal",     Color = rgb(60, 60, 65),    Price = 0, Starter = true },
+	{ Id = "Wall_Sand",      Slot = "WallColor", Name = "Sand",         Color = rgb(205, 185, 140), Price = 0 },
+	{ Id = "Wall_Charcoal",  Slot = "WallColor", Name = "Charcoal",     Color = rgb(60, 60, 65),    Price = 0 },
 	{ Id = "Wall_Lavender",  Slot = "WallColor", Name = "Lavender",     Color = rgb(150, 130, 190), Price = 0, Starter = true },
 	{ Id = "Wall_Sky",       Slot = "WallColor", Name = "Sky Blue",     Color = rgb(110, 180, 235), Price = 20000, Currency = "Cash" },
 	{ Id = "Wall_Pink",      Slot = "WallColor", Name = "Bubblegum",    Color = rgb(240, 140, 190), Price = 25000, Currency = "Cash" },
@@ -2873,6 +2873,8 @@ end
 
 local function refreshSign(plot)
 	if plot.Owner then
+		local ready=math.floor(plot.Stored)
+		if plot.Owner:GetAttribute("UncollectedCash")~=ready then plot.Owner:SetAttribute("UncollectedCash",ready) end
 		local text = string.format(
 			"%s's Base\n$%s/s\nUncollected: $%s",
 			plot.Owner.Name, formatMoney(plotIncome(plot)), formatNumber(plot.Stored)
@@ -3313,6 +3315,7 @@ local function releasePlot(plot)
 	if oldOwner then
 		applyOwnerGroup(oldOwner)
 		oldOwner:SetAttribute("PlotIndex", nil)
+		oldOwner:SetAttribute("UncollectedCash",nil)
 	end
 	resetPlotState(plot)
 	updateDoor(plot)
@@ -3358,16 +3361,22 @@ local function playSound(part, soundId, volume, pitch)
 	game:GetService("Debris"):AddItem(sound, 4)
 end
 
-local slowToken = {}
+local slowToken,stunToken = {},{}
+function Social.RestoreSpeed(player)
+	local now=carrying[player]
+	local speed=now and (now.FromPlot and STEAL_WALKSPEED or CARRY_WALKSPEED) or NORMAL_WALKSPEED
+	if slowToken[player] then speed=math.min(speed,slowToken[player].speed) end
+	if stunToken[player] then speed=math.min(speed,STUN_WALKSPEED) end
+	setWalkSpeed(player,speed)
+end
 local function slowPlayer(target, speed, seconds)
-	setWalkSpeed(target, speed)
-	local token = os.clock()
+	local token = {speed=speed}
 	slowToken[target] = token
+	Social.RestoreSpeed(target)
 	task.delay(seconds, function()
 		if slowToken[target] ~= token then return end
 		slowToken[target] = nil
-		local now = carrying[target]
-		setWalkSpeed(target, now and (now.FromPlot and STEAL_WALKSPEED or CARRY_WALKSPEED) or NORMAL_WALKSPEED)
+		Social.RestoreSpeed(target)
 	end)
 end
 
@@ -3614,7 +3623,7 @@ local function startCarry(player, carry, part)
 		if hum then hum:UnequipTools() end
 	end
 	player:SetAttribute("CrateCarryMode", carry.Kind == "Crate" and (carry.FromPlot and "Stolen" or "Held") or nil)
-	setWalkSpeed(player, carry.FromPlot and STEAL_WALKSPEED or CARRY_WALKSPEED)
+	Social.RestoreSpeed(player)
 	if carry.FromPlot then
 		refreshSign(carry.FromPlot)
 		-- Alarm for the owner, wherever they are
@@ -3636,7 +3645,7 @@ local function endCarry(player)
 	if carry and carry.FromPlot and carry.FromPlot.Owner then
 		shopEvent:FireClient(carry.FromPlot.Owner, "StealEnded", { Thief = player.UserId })
 	end
-	setWalkSpeed(player, NORMAL_WALKSPEED)
+	Social.RestoreSpeed(player)
 	return carry
 end
 
@@ -4358,10 +4367,10 @@ local function buildPlot(index)
 		end)
 	end
 
-	-- Workbenches along the back wall (second one is an upgrade)
-	for i, spot in ipairs({ { -16, 1 }, { 16, 1 }, { -16, floor2 }, { -16, floor3 }, { 0, 1 }, { 16, floor2 }, { 0, floor2 }, { 16, floor3 }, { 0, floor3 },
+	-- Keep slot order stable. Workbench1 flanks the entrance. Upstairs, benches precede the pads.
+	for i, spot in ipairs({ { -11, 1, -22 }, { 16, 1 }, { -16, floor2 }, { -16, floor3 }, { 0, 1 }, { 16, floor2 }, { 0, floor2 }, { 16, floor3 }, { 0, floor3 },
 		{ -16, floor4 }, { 16, floor4 }, { 0, floor4 } }) do
-		local bench = makePart({ Name = "Workbench" .. i, Size = Vector3.new(9, 3, 5), CFrame = at(spot[1], spot[2] + 1.5, D / 2 - 7),
+		local bench = makePart({ Name = "Workbench" .. i, Size = Vector3.new(9, 3, 5), CFrame = at(spot[1], spot[2] + 1.5, spot[3] or (spot[2]==1 and D/2-7 or D/2-15)),
 			Color = Color3.fromRGB(120, 80, 45), Material = Enum.Material.WoodPlanks, Parent = model })
 		plot.BenchParts[i] = bench
 		plot.BenchLabels[i] = addLabel(bench, "", 200, 50, 7.5) -- high enough to clear the crate on top
@@ -4598,7 +4607,7 @@ local function buildPlot(index)
 	-- Faster Unboxing pads, one per upper floor (+5% each, kept through prestige)
 	plot.FloorSpeedPads = {}
 	for f, price in pairs(FLOOR_SPEED.Prices) do
-		local pad = makePart({ Name = "Buy_FloorSpeed" .. f, Size = Vector3.new(5, 0.4, 5), CFrame = at(-3, floorTop(f) + 0.2, D / 2 - 15),
+		local pad = makePart({ Name = "Buy_FloorSpeed" .. f, Size = Vector3.new(5, 0.4, 5), CFrame = at(-3, floorTop(f) + 0.2, D / 2 - 7),
 			Color = Color3.fromRGB(255, 170, 60), Material = Enum.Material.Neon, Parent = model })
 		addLabel(pad, "Faster Unboxing +5%\n" .. formatNumber(price) .. " Gems")
 		plot.FloorSpeedPads[f] = pad
@@ -4619,7 +4628,7 @@ local function buildPlot(index)
 	plot.BenchBuyPads = {}
 	for _, info in ipairs({ { 6, 2 }, { 8, 3 }, { 11, 4 } }) do
 		local i, f = info[1], info[2]
-		local buyPad = makePart({ Name = "Buy_Workbench" .. i, Size = Vector3.new(5, 0.4, 5), CFrame = at(16, floorTop(f) + 0.2, D / 2 - 15),
+		local buyPad = makePart({ Name = "Buy_Workbench" .. i, Size = Vector3.new(5, 0.4, 5), CFrame = at(16, floorTop(f) + 0.2, D / 2 - 7),
 			Color = Color3.fromRGB(80, 200, 255), Material = Enum.Material.Neon, Parent = model })
 		addLabel(buyPad, "Workbench\n" .. formatNumber(BENCHES.Price[i]) .. " Gems")
 		plot.BenchBuyPads[i] = buyPad
@@ -4634,7 +4643,7 @@ local function buildPlot(index)
 
 	-- AUTO OPEN (Floor 2): finished crates open on their own while a stand is free. Kept through prestige.
 	do
-		local pad = makePart({ Name = "Buy_AutoOpen", Size = Vector3.new(5, 0.4, 5), CFrame = at(6, floorTop(2) + 0.2, D / 2 - 15),
+		local pad = makePart({ Name = "Buy_AutoOpen", Size = Vector3.new(5, 0.4, 5), CFrame = at(6, floorTop(2) + 0.2, D / 2 - 7),
 			Color = Color3.fromRGB(80, 200, 255), Material = Enum.Material.Neon, Parent = model })
 		addLabel(pad, "Auto Open\n" .. formatNumber(Social.AUTO_OPEN_PRICE) .. " Gems")
 		plot.AutoOpenPad = pad
@@ -4650,9 +4659,9 @@ local function buildPlot(index)
 		end)
 	end
 
-	-- Upgrade buttons near the front-left
+	-- Upgrade rows at the back left, clear of the doorway and stands.
 	local function makeButton(name, x, text)
-		local button = makePart({ Name = name, Size = Vector3.new(5, 0.4, 5), CFrame = at(x, 1.2, -22),
+		local button = makePart({ Name = name, Size = Vector3.new(5, 0.4, 5), CFrame = at(x, 1.2, 20),
 			Color = GREEN, Material = Enum.Material.Neon, Parent = model })
 		return button, addLabel(button, text or "")
 	end
@@ -4666,7 +4675,7 @@ local function buildPlot(index)
 
 	-- Robux versions of the same two upgrades (hidden until product IDs are set)
 	local function makeRobuxButton(name, x, text, upgrade, productId)
-		local button = makePart({ Name = name, Size = Vector3.new(5, 0.4, 5), CFrame = at(x, 1.2, -29),
+		local button = makePart({ Name = name, Size = Vector3.new(5, 0.4, 5), CFrame = at(x, 1.2, 28),
 			Color = Color3.fromRGB(0, 176, 111), Material = Enum.Material.Neon, Parent = model })
 		addLabel(button, text)
 		button.Touched:Connect(function(hit)
@@ -5768,7 +5777,7 @@ end)
 -- never on a roof, stall, obby or tree top, and never inside someone's base.
 local crateRayParams = RaycastParams.new()
 crateRayParams.FilterType = Enum.RaycastFilterType.Exclude
-local function randomCratePosition()
+local function randomCratePosition(forPickup)
 	local maxR = ISLAND_SIZE / 2 - 40 -- stay off the very edge (crates can roll when they land)
 	local ignore = { cratesFolder }
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -5794,16 +5803,120 @@ local function randomCratePosition()
 			-- what's straight below? Only accept low ground (grass, plaza, paths), nothing on top of things
 			local hit = workspace:Raycast(Vector3.new(x, 250, z), Vector3.new(0, -300, 0), crateRayParams)
 			if hit and hit.Position.Y < 2.5 then
+				if forPickup then
+					if hit.Position.Y>=-.1 and hit.Normal.Y>.95 then return hit.Position end
+					continue
+				end
 				return Vector3.new(x, 80, z)
 			end
 		end
 	end
+	if forPickup then return nil end
 	-- fallback: somewhere near the plaza
 	local angle = math.random() * 2 * math.pi
 	return Vector3.new(math.cos(angle) * 20, 80, math.sin(angle) * 20)
 end
 
 -- World spawn logic follows the dig site builder below.
+
+-- Small plaza pickups use independent slots, outside the crate population.
+do
+	local folder=Instance.new("Folder",world)
+	folder.Name="GroundPickups"
+	local live={}
+	local limits=DataStoreService:GetDataStore(game:GetService("RunService"):IsStudio() and "GroundGems_Test_v1" or "GroundGems_v1")
+	local capped=setmetatable({},{__mode="k"})
+	local function reserveGem(player)
+		local day=today()
+		if capped[player]==day then return false end
+		-- An atomic daily counter also covers fast rejoins into another server.
+		local ok,entry=pcall(function()
+			return limits:UpdateAsync(tostring(player.UserId),function(old)
+				local used=old and old.day==day and old.count or 0
+				if used>=50 or (old and old.day>day) then return nil end
+				return {day=day,count=used+1}
+			end)
+		end)
+		if not ok then warn("Ground Gem check failed",entry) return false end
+		if not entry or entry.count>=50 then capped[player]=day end
+		return entry~=nil
+	end
+
+	local function pay(player,gem)
+		local plot=plotOf[player]
+		local wallet=getStat(player,gem and "Gems" or "Cash")
+		if not plot or not wallet or not saveAllowed[player] then return end
+		if gem and not reserveGem(player) then return end
+		if not player.Parent or not saveAllowed[player] or not wallet.Parent then return end
+		local amount=gem and 1 or math.max(25,math.floor(plotIncome(plot)*10))
+		wallet.Value+=amount
+		return gem and "+1 Gem" or "+$"..formatMoney(amount)
+	end
+
+	local function spot()
+		for _=1,6 do
+			local ground=randomCratePosition(true)
+			if not ground then break end
+			local center=ground+Vector3.new(0,1.6,0)
+			local clear=true
+			for part in pairs(live) do
+				if (part.Position-center).Magnitude<13 then clear=false break end
+			end
+			if clear and #workspace:GetPartBoundsInBox(CFrame.new(center),Vector3.new(5,2.6,5))==0 then return center end
+		end
+	end
+
+	local function spawnSlot(gem)
+		if not folder.Parent then return end
+		local pos=spot()
+		if not pos then task.delay(3,spawnSlot,gem) return end
+		local color=gem and Color3.fromRGB(57,232,255) or Color3.fromRGB(255,209,59)
+		local box=makePart({Name=gem and "GemPickup" or "CashPickup",Size=Vector3.new(3,3,3),Position=pos,
+			CanCollide=false,CanQuery=false,Transparency=1,Parent=folder})
+		live[box]=true
+		local function piece(size,cf,tint,material,shape)
+			return makePart({Name="Token",Size=size,CFrame=cf,Color=tint,Material=material,Shape=shape,
+				CanCollide=false,CanTouch=false,CanQuery=false,Parent=box})
+		end
+		if gem then
+			local cf=CFrame.new(pos)*CFrame.Angles(0,.65,0)*CFrame.Angles(.615,0,math.pi/4)
+			piece(Vector3.one*1.48,cf,color,Enum.Material.Glass)
+			piece(Vector3.one*1.15,cf,Color3.fromRGB(28,179,255),Enum.Material.Neon)
+		else
+			for i=0,2 do
+				local cf=CFrame.new(pos+Vector3.new(i==1 and .18 or 0,i*.32-.6,0))*CFrame.Angles(0,0,math.pi/2)
+				piece(Vector3.new(.32,1.85,1.85),cf,i==1 and Color3.fromRGB(232,142,24) or color,Enum.Material.Metal,Enum.PartType.Cylinder)
+			end
+		end
+		local mark=addLabel(box,gem and "◆" or "$",32,34,1.6)
+		mark.TextColor3=color
+		mark.Parent.MaxDistance=50
+		local busy=false
+		box.Touched:Connect(function(hit)
+			if busy or not live[box] then return end
+			local player=getPlayerFromHit(hit)
+			local root=player and getRoot(player)
+			local hum=root and player.Character:FindFirstChildOfClass("Humanoid")
+			if not hum or hum.Health<=0 or (root.Position-pos).Magnitude>6 then return end
+			busy=true
+			local reward=pay(player,gem)
+			if not reward then busy=false return end
+			live[box]=nil
+			box:Destroy()
+			task.delay(20,spawnSlot,gem)
+			if not root.Parent then return end
+			playSound(root,SOUNDS.Collect,.45,gem and 1.65 or 1.4)
+			local text=addLabel(root,reward,150,38,3)
+			text.TextColor3=color
+			local tag=text.Parent
+			game:GetService("TweenService"):Create(tag,TweenInfo.new(.85),{StudsOffset=Vector3.new(0,5.5,0)}):Play()
+			game:GetService("Debris"):AddItem(tag,1)
+		end)
+	end
+	task.defer(function()
+		for slot=1,12 do spawnSlot(slot<=2) end
+	end)
+end
 
 ------------------------------------------------------------------
 -- LATE-GAME CRATES
@@ -6417,7 +6530,6 @@ end)
 ------------------------------------------------------------------
 -- STICK: whack carriers. Stolen loot goes home, field crates fall off.
 ------------------------------------------------------------------
-local stunToken = {}
 
 local whack
 SNOW.Whack = function(...) return whack(...) end -- used by the Midas Hand (Gear Shop)
@@ -6470,14 +6582,13 @@ whack = function(target, attacker, strong) -- strong = Midas Hand: knocked much 
 	end
 
 	-- Short slow-down so the attacker can grab the dropped crate
-	setWalkSpeed(target, STUN_WALKSPEED)
 	local token = os.clock()
 	stunToken[target] = token
+	Social.RestoreSpeed(target)
 	task.delay(STUN_TIME, function()
 		if stunToken[target] ~= token then return end
 		stunToken[target] = nil
-		local now = carrying[target]
-		setWalkSpeed(target, now and (now.FromPlot and STEAL_WALKSPEED or CARRY_WALKSPEED) or NORMAL_WALKSPEED)
+		Social.RestoreSpeed(target)
 	end)
 end
 
@@ -9567,6 +9678,7 @@ local function autoClaim(player)
 				local earned = math.floor(plotIncome(plot,false,true) * seconds * OFFLINE_RATE)
 				if earned > 0 then
 					plot.Stored += earned
+					refreshSign(plot)
 					-- The pad and the saved wallet now share the same accounting.
 					prof.TotalEarned = (prof.TotalEarned or 0) + earned
 					task.delay(4, function()
@@ -11318,6 +11430,7 @@ local function setupPlayer(player)
 	local function customName(character)
 		local hum = character:WaitForChild("Humanoid", 10)
 		if hum then
+			Social.RestoreSpeed(player)
 			hum.NameDisplayDistance = 0
 			if not player:GetAttribute("Invisible") then
 				hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Subject

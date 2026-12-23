@@ -39,6 +39,8 @@ Top Earners and Top Playtime rank lifetime `TotalEarned` and `Playtime` from pla
 
 ## Studio checks still needed
 
+Run `tests/plot-layout.luau` and `tests/pickups.luau` in Edit for slot, prompt, tutorial and pickup tests. Pickups use server touch checks. Ground Gems use a per-user UTC counter in `GroundGems_v1` with a separate Studio test store. The player's `UncollectedCash` attribute mirrors the whole amount on their pad.
+
 1. In a separate test place with isolated data, verify which scripts run and check Output on join.
 2. Collect a crate, unbox it, place the gem, compare stand income and pick it back up.
 3. Exercise Collector spawning and check the stall model. Rejoin to check inventory persistence.
