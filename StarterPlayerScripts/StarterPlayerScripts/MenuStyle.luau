@@ -210,6 +210,34 @@ local function symbol(parent,key,small)
 		shape(19,20,8,14,1,"EF4670",-22)
 		shape(14,11,19,19,10,"FFB22A")
 		shape(14,11,10,10,2,"FFF5A4",45,false)
+	elseif key=="Music" then
+		shape(10,13,4,16,2,"F4F7FF")
+		shape(22,10,4,16,2,"F4F7FF")
+		shape(16,6,16,6,2,"9EEBFF",-12)
+		shape(7,21,11,8,4,"F4F7FF",-17)
+		shape(19,18,11,8,4,"F4F7FF",-17)
+	elseif key=="Friends" then
+		shape(20,18,14,11,5,"B994FF")
+		shape(20,8,10,10,5,"FFE3CD")
+		shape(9,20,16,11,5,"57CEFF")
+		shape(9,10,12,12,6,"FFD276")
+	elseif key=="AutoOpen" then
+		shape(14,7,22,9,3,"FCA645",-12)
+		shape(14,18,24,14,3,"D47B35")
+		shape(14,14,24,5,1,"FFDB5C")
+		shape(14,17,7,8,2,"FFF2AC")
+	elseif key=="Admin" then
+		shape(13,16,6,23,2,"FFB14B",38)
+		shape(17,9,20,10,2,"C8E6FF",38)
+		shape(13,6,4,9,1,"FFFFFF",38,false)
+	elseif key=="Rewards" then
+		shape(9,6,10,7,3,"FFD53B",27)
+		shape(19,6,10,7,3,"FFD53B",-27)
+		shape(14,18,21,15,2,"FF556E")
+		shape(14,11,25,6,2,"FF839F")
+		shape(14,17,6,17,1,"FFEB62")
+	elseif key=="More" then
+		for i=0,2 do shape(5+i*9,14,6,6,3,"FFFFFF") end
 	elseif key=="Stats" or key=="Floors" then
 		for i,c in ipairs({"49E1F7","A784FF","8EEF80"}) do
 			shape(8*i-2,24-i*3,7,6*i+2,2,c)
@@ -248,17 +276,66 @@ function M.menuButton(b,key,small)
 	M.press(b)
 end
 
+local function paintButton(b,top,bottom,darkText)
+	b.Paint.Color=ColorSequence.new({
+		ColorSequenceKeypoint.new(0,top:Lerp(white,.3)),ColorSequenceKeypoint.new(.1,top),
+		ColorSequenceKeypoint.new(.82,bottom),ColorSequenceKeypoint.new(1,bottom:Lerp(ink,.27))})
+	b.Title.TextColor3=darkText and ink or white
+	b.Title.TextStrokeColor3=ink
+	b.Title.TextStrokeTransparency=darkText and 1 or .42
+end
+
 function M.select(b,active,shop)
 	local bright=shop and hex("FFF37B") or hex("DA9BFF")
 	local shade=shop and hex("FF9B1C") or hex("8843EE")
 	local top=active and bright or hex("5D537B")
 	local bottom=active and shade or hex("332D49")
-	b.Paint.Color=ColorSequence.new({
-		ColorSequenceKeypoint.new(0,top:Lerp(white,.3)),ColorSequenceKeypoint.new(.1,top),
-		ColorSequenceKeypoint.new(.82,bottom),ColorSequenceKeypoint.new(1,bottom:Lerp(ink,.27))})
-	b.Title.TextColor3=active and shop and ink or white
-	b.Title.TextStrokeColor3=ink
-	b.Title.TextStrokeTransparency=active and shop and 1 or .42
+	paintButton(b,top,bottom,active and shop)
+end
+
+-- Quick controls keep their original Text so other HUD scripts can still
+-- read the toggle state and the number of unclaimed rewards.
+local hudColors={
+	Titles={"8BE8FF","3D79F0"},
+	Music={"58DAFF","247FCB"},
+	Friends={"78E4C0","198574"},
+	AutoOpen={"FFBB61","D66627"},
+	Admin={"FF8290","DA304D"},
+	Rewards={"FFF179","FFA01D"},
+	More={"ADA7FF","6064CA"},
+}
+function M.hudButton(b,key)
+	local small=key~="Titles" and key~="More"
+	M.menuButton(b,key,small)
+	local title=b.Title
+	-- These fixed-width HUD controls stay on one line even with a state badge.
+	title.TextScaled=false
+	title.TextWrapped=false
+	title.TextSize=key=="AutoOpen" and 13 or key=="Friends" and 14 or small and 16 or 18
+	local badge=M.text(b,"",0,0,0,0,12,white,Enum.TextXAlignment.Center)
+	badge.Name="Status"
+	badge.AnchorPoint=Vector2.new(1,.5)
+	badge.Position=UDim2.new(1,-6,.5,0)
+	badge.Size=UDim2.fromOffset(29,19)
+	badge.BackgroundTransparency=0
+	badge.BackgroundColor3=ink
+	badge.Font=Enum.Font.FredokaOne
+	M.round(badge,7)
+	local function update()
+		local name,state=b.Text:match("^(.-): (%u+)$")
+		local count=b.Text:match("•%s*(%d+)$")
+		badge.Visible=state~=nil or count~=nil
+		badge.Text=state or count or ""
+		badge.TextColor3=state=="ON" and hex("83FFD0") or state=="OFF" and hex("FFB7C0") or gold
+		title.Text=name or b.Text:gsub("%s*•%s*%d+$","")
+		title.Size=UDim2.new(1,-title.Position.X.Offset-(badge.Visible and 38 or 6),1,0)
+		local palette=hudColors[key]
+		local top,bottom=hex(palette[1]),hex(palette[2])
+		if state=="OFF" then top,bottom=hex("776D96"),hex("41395C") end
+		paintButton(b,top,bottom,key=="Rewards")
+	end
+	b:GetPropertyChangedSignal("Text"):Connect(update)
+	update()
 end
 
 function M.shell(panel,group)

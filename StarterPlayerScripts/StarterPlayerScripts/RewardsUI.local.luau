@@ -233,6 +233,7 @@ local function refresh()
 end
 
 local M=require(script.Parent:WaitForChild("MenuStyle"))
+M.hudButton(open,"Rewards")
 local hex=Color3.fromHex
 local calendar=Instance.new("Frame")
 calendar.Name="DailyRewards"

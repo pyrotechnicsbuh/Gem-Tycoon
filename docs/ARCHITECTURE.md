@@ -31,6 +31,8 @@ The inventory and direct import checks use tests/scripts.json. They cover the cu
 
 The SHOP and MY STUFF buttons remember separate pages. Both use GemIndexUI.Panel so Rewards, admin, the compact HUD and market range checks can keep observing one visibility signal. The internal Shop and Store keys still route to Base Decor and Robux Store. Prestige remains separate. MenuStyle provides the tab art, palettes, button feedback and shine. The mobile tab strips scroll horizontally.
 
+MenuStyle.hudButton styles the side buttons and reads their state from the original Text, such as "Music: ON" or "Rewards  •  1". Keep those formats when changing labels. HUD.PadEarnings follows the owner's CollectPad and shows the UncollectedCash attribute.
+
 For purchase QA, use an isolated Studio session with mock saves and a character near the market. On a PC and a phone, check both HUD shortcuts, the stall, each decor group, the filter, Cash and Gems purchases, equipping, all personal tabs and the Roblox purchase prompt. Dismiss the test prompt without confirming payment.
 
 ## Group offer and rewards
