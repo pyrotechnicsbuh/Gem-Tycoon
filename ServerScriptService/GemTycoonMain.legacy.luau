@@ -5749,6 +5749,24 @@ local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewa
 	end
 	if collectorBonus then crate:SetAttribute("CollectorBonus",true) end
 	crate.Parent = cratesFolder
+	if position.Y > 30 then
+		-- From the sky: fall slowly enough to watch, with a gentle spin (effects: CrateDrops)
+		local hold = Instance.new("Attachment")
+		hold.Name = "SoftFall"
+		hold.Parent = crate
+		local lift = Instance.new("VectorForce")
+		lift.Attachment0 = hold
+		lift.ApplyAtCenterOfMass = true
+		lift.RelativeTo = Enum.ActuatorRelativeTo.World
+		lift.Force = Vector3.new(0, crate.AssemblyMass * workspace.Gravity * 0.68, 0)
+		lift.Parent = hold
+		crate.AssemblyAngularVelocity = Vector3.new(0, 2.5, 0)
+		task.spawn(function()
+			local limit = os.clock() + 5
+			repeat task.wait(0.05) until not crate.Parent or os.clock() > limit or crate.AssemblyLinearVelocity.Y > -4 and crate.Position.Y < position.Y - 10
+			hold:Destroy()
+		end)
+	end
 	if price > 0 then
 		local tag = addLabel(crate, "$" .. formatNumber(price), 110, 26, 4.5)
 		tag.TextColor3 = Color3.fromRGB(110, 255, 120)

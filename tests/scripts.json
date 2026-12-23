@@ -15,6 +15,7 @@
   "StarterPlayerScripts/StarterPlayerScripts/CashShopUI.local.luau",
   "StarterPlayerScripts/StarterPlayerScripts/CollectorUI.local.luau",
   "StarterPlayerScripts/StarterPlayerScripts/CrateCarryPose.local.luau",
+  "StarterPlayerScripts/StarterPlayerScripts/CrateDrops.local.luau",
   "StarterPlayerScripts/StarterPlayerScripts/GearShopUI.local.luau",
   "StarterPlayerScripts/StarterPlayerScripts/GemAnnouncer.local.luau",
   "StarterPlayerScripts/StarterPlayerScripts/GemFX.local.luau",

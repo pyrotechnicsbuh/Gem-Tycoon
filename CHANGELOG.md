@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Crates now fall like comets: slower, with a glowing trail and a target on the ground, then a thud, dust and sparks. Rare or better crates keep a beam of light until someone takes them.
+
 - The crate loop now answers the moment you press: grabbing, placing and opening have sounds, sparks, a small camera kick and vibration where supported. Free crates and workbenches need a shorter hold.
 - Crates drop onto the workbench, rattle through a 3-2-1 and hop when ready. READY now appears exactly when the timer ends.
 - Opened gems fly to their stand, and collected cash pours into your wallet as coins.
