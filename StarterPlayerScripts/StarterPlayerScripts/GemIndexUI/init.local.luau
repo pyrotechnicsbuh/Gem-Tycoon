@@ -1254,6 +1254,8 @@ shopEvent.OnClientEvent:Connect(function(kind, extra, counter)
 	elseif kind == "Open" then
 		openDecor(counter)
 	elseif kind == "StarterPick" then
+		task.wait(0.3) -- the first-visit flyover goes first (Showtime)
+		while Players.LocalPlayer:GetAttribute("IntroPlaying") do task.wait(0.1) end
 		showStarterPicker()
 	end
 end)

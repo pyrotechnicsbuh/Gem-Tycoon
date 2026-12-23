@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Rebuilt crate opening. The camera glides to your crate, it shakes harder and harder, the reel shows real 3D gems, and the gem pops out while its income counts up.
+- Legendary, Exotic and Secret gems stop on "???" and get a full-screen reveal with a SKIP button. Secrets also send a beam of light into the sky for the whole server.
+- Chat announcements, titles and mutation messages now wait until the opener has seen the gem.
+- Reel filler tiles follow each crate's real base odds. The old reel showed Secrets on 4% of tiles.
+- A new player's first two crates open in 5 seconds whatever the tier, and the very first gem is at least Shiny.
+- The first server event starts after 4 minutes instead of 20. Later events are still hourly.
+- Added a first-visit island flyover, steal-chase effects for both sides, and a next-goal bar that ends at the first prestige.
+
 - Styled the Prestige, Music, Friends in, Auto Open, Admin, Rewards and More buttons to match SHOP and MY STUFF, with icons and live ON/OFF or reward-count badges.
 - Moved uncollected cash from the HUD to a label above the owner's COLLECT CASH pad. It hides at $0.
 

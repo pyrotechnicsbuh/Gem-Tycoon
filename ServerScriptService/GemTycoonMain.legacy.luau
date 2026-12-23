@@ -3636,10 +3636,12 @@ local function startCarry(player, carry, part)
 			shopEvent:FireClient(victim, "StealAlert", { Thief = player.UserId, ThiefName = player.DisplayName, Item = Social.LootName(carry) })
 		end
 	end
+	if carry.FromPlot then shopEvent:FireClient(player, "HeistStarted", {}) end
 	return true
 end
 
-local function endCarry(player)
+-- lost = the loot did not make it to the thief's base
+local function endCarry(player, lost)
 	local carry = carrying[player]
 	carrying[player] = nil
 	player:SetAttribute("CrateCarryMode", nil)
@@ -3647,8 +3649,9 @@ local function endCarry(player)
 		carry.Part:Destroy()
 	end
 	if carry and carry.FromPlot and carry.FromPlot.Owner then
-		shopEvent:FireClient(carry.FromPlot.Owner, "StealEnded", { Thief = player.UserId })
+		shopEvent:FireClient(carry.FromPlot.Owner, "StealEnded", { Thief = player.UserId, Saved = lost == true })
 	end
+	if carry and carry.FromPlot then shopEvent:FireClient(player, "HeistEnded", { Lost = lost == true }) end
 	Social.RestoreSpeed(player)
 	return carry
 end
@@ -3708,7 +3711,7 @@ end
 
 -- Drops whatever a player carries. Stolen loot goes back to its owner.
 local function dropCarry(player)
-	local carry = endCarry(player)
+	local carry = endCarry(player, true)
 	if carry and carry.FromPlot then
 		if returnStolen(carry) then
 			Social.TellVictim(carry, "You got your " .. Social.LootName(carry) .. " back!")
@@ -3985,6 +3988,8 @@ local function onBench(plot, i, player, auto)
 			if prof.Boosts and (prof.Boosts.Clover or 0)>os.time() then chances.Lucky=.1 end
 			gem=rollGem(poolTier,luckFor(player),mutationMultFor(player),next(chances) and chances or nil,nil,Social.IndexBonus(player,poolTier))
 		end
+		-- Your very first gem is always at least Shiny
+		if (prof.Unboxed or 0)==0 and not ticket and not gem.Mutation then gem.Mutation="Shiny" end
 		if RARITIES[state.Rarity].Golden then
 			local list=gem.Mutation and gem.Mutation:split(" ") or {}
 			if not table.find(list,"Golden") then
@@ -10205,6 +10210,11 @@ Social.SpawnCollector=require(script.Parent:WaitForChild("CollectorService")).st
 	root=getRoot,stat=getStat,carry=carrying,benchUnlocked=benchUnlocked,duration=unboxTime,update=updateBench,
 	crate=makeCratePart,startCarry=startCarry,prompt=makePrompt,announce=announceEvent,unlock=titleHooks.unlock,
 	canBuy=canBuyPaidRandom,odds=Social.CrateOdds,save=savePlayer,mark=markMutations,gemName=gemName
+})
+-- The next-goal bar
+require(script.Parent:WaitForChild("EarlyGame")).start({
+	plots=plotOf,profile=profile,stat=getStat,prestige=prestigeOf,prestigeCost=prestigeCost,needs=prestigeRequirements,
+	standPrices=STAND_PRICES,startStands=START_STANDS,
 })
 
 -- ROBUX PURCHASES (Instant Steal)

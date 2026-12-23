@@ -194,10 +194,10 @@ local function gemView(parts, props, parent)
 	local cf, size = model:GetBoundingBox()
 	local camera = make("Camera", { FieldOfView = 30 }, view)
 	view.CurrentCamera = camera
-	local item = { View = view, Zoom = 1 }
+	local item = { View = view }
 	function item.look(angle)
 		local away = Vector3.new(math.sin(angle), 0.34, math.cos(angle)).Unit
-		camera.CFrame = CFrame.lookAt(cf.Position + away * size.Magnitude * 1.9 * item.Zoom, cf.Position)
+		camera.CFrame = CFrame.lookAt(cf.Position + away * size.Magnitude * 1.62, cf.Position)
 	end
 	item.look(0.45)
 	function item.spin(speed)
@@ -256,7 +256,7 @@ end
 local GLYPHS = "◆◇★#?!%&XZ"
 local function cinematic(data, show, onReveal)
 	local color, secret = show.Color, show.Level >= 5
-	local screen = make("ScreenGui", { Name = "UnboxCinematic", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60 },
+	local screen = make("ScreenGui", { Name = "UnboxCinematic", ResetOnSpawn = false, ScreenInsets = Enum.ScreenInsets.None, DisplayOrder = 60 },
 		player.PlayerGui)
 	local music = game:GetService("SoundService"):FindFirstChild("BackgroundMusic")
 	local function musicVolume() return (player:GetAttribute("MusicVolume") or 25) / 100 end
@@ -280,14 +280,14 @@ local function cinematic(data, show, onReveal)
 			Size = UDim2.fromScale(1, 0), BackgroundColor3 = Color3.new(), ZIndex = 20 }, screen)
 		tween(bar, 0.45, { Size = UDim2.fromScale(1, 0.1) }, Enum.EasingStyle.Quart)
 	end
-	local skip = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -10), ZIndex = 22,
+	local skip = make("TextButton", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -72, 1, -14), ZIndex = 22,
 		Size = UDim2.fromOffset(92, 34), BackgroundColor3 = DARK, BackgroundTransparency = 0.2, Text = "SKIP",
 		TextColor3 = WHITE, Font = Enum.Font.GothamBold, TextSize = 15 }, screen)
 	corner(skip, 10)
 	skip.Activated:Connect(function() skipped = true end)
 
-	local short_ = math.min(screen.AbsoluteSize.X, screen.AbsoluteSize.Y)
-	local size = math.clamp(short_ * 0.52, 150, 430)
+	local shortSide = math.min(screen.AbsoluteSize.X, screen.AbsoluteSize.Y)
+	local size = math.clamp(shortSide * 0.52, 150, 430)
 	local stage = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46),
 		Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 }, screen)
 
@@ -443,8 +443,11 @@ local function play(data, finished)
 		ClipsDescendants = true }, popup)
 	corner(window, 10)
 	local strip = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, TILE * COUNT, 1, 0) }, window)
-	local marker = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 4, 1, 0),
-		BackgroundColor3 = GOLD, ZIndex = 5 }, window)
+	local markers = {}
+	for i = 0, 1 do -- two pointers, so the winning gem stays uncovered
+		markers[i + 1] = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, i), Size = UDim2.fromOffset(16, 16),
+			Rotation = 45, BackgroundColor3 = GOLD, ZIndex = 5 }, window)
+	end
 
 	-- Filler tiles follow the crate's real odds, secrets included. Returns the item index, or the secret's kind.
 	local function randomTile()
@@ -516,8 +519,10 @@ local function play(data, finished)
 		if index ~= last then
 			last = index
 			sound(CLICK, 0.9 + index / TARGET * 0.5, 0.22)
-			marker.Size = UDim2.new(0, 8, 1, 0)
-			tween(marker, 0.12, { Size = UDim2.new(0, 4, 1, 0) })
+			for _, m in ipairs(markers) do
+				m.Size = UDim2.fromOffset(23, 23)
+				tween(m, 0.12, { Size = UDim2.fromOffset(16, 16) })
+			end
 		end
 		RunService.Heartbeat:Wait()
 	end
@@ -578,7 +583,7 @@ local function secretSky(info)
 		skyToken += 1
 		local mine = skyToken
 		local tint = Lighting:FindFirstChild("SecretTint") or make("ColorCorrectionEffect", { Name = "SecretTint" }, Lighting)
-		tween(tint, 0.6, { Brightness = -0.16, Contrast = 0.12, TintColor = WHITE:Lerp(show.Color, 0.35) })
+		tween(tint, 0.6, { Brightness = -0.28, Contrast = 0.2, TintColor = WHITE:Lerp(show.Color, 0.35) })
 		task.delay(seconds - 1, function()
 			if mine ~= skyToken then return end
 			tween(tint, 1.2, { Brightness = 0, Contrast = 0, TintColor = WHITE })
@@ -588,7 +593,7 @@ local function secretSky(info)
 	end
 	if info.UserId ~= player.UserId then
 		sound(PING, 0.5, 0.6)
-		require(script.Parent:WaitForChild("MenuStyle")).notice((info.Finder or "Someone") .. " found a " .. show.Title .. "!", show.Color, 5, "SecretFound")
+		require(script.Parent:WaitForChild("MenuStyle")).notice((info.Finder or "Someone") .. " found " .. (info.Kind == "Ultra" and "an " or "a ") .. show.Title .. "!", show.Color, 5, "SecretFound")
 	end
 end
 
