@@ -716,7 +716,7 @@ local MUTATIONS = {
 local BLOOD_TIER = 7                    -- the Blood crate's place in RARITIES
 -- Events: one rolls every 1-2 hours (random), picked from the event list.
 -- Right now the Blood Moon is the only event, so it's always the one.
-local EVENT_FIRST = 20 * 60             -- first event 20 min after the server starts
+local EVENT_FIRST = 4 * 60              -- first event 4 min after the server starts, so new players see one
 local EVENT_EVERY_MIN = 60 * 60         -- then exactly every hour
 local EVENT_EVERY_MAX = 60 * 60         -- (set MIN and MAX apart to make it random)
 local BLOOD_MOON_DURATION = 10 * 60     -- lasts 10 minutes
@@ -2732,10 +2732,10 @@ end
 
 local function unboxTime(plot, rarity)
 	local t = RARITIES[rarity].UnboxTime
-	-- New players: their first Common/Uncommon crates open in 5 seconds, so they see a gem right away
+	-- New players: their first two crates open in 5 seconds whatever the tier, so they see a gem right away
 	local FAST_START_CRATES, FAST_START_TIME = 2, 5
 	local owner = plot.Owner and profile[plot.Owner]
-	if owner and rarity <= 2 then
+	if owner then
 		local started = owner.Unboxed or 0
 		for _, bench in pairs(plot.Benches) do
 			if bench then started += 1 end -- crates already opening count too
@@ -2995,6 +2995,7 @@ do
 		local record = SNOW.ReelTokens[token]
 		if not record then return end
 		SNOW.ReelTokens[token] = nil
+		if record.say then task.defer(record.say) end
 		local owner, plot, slot, gem = record.owner, record.plot, record.slot, record.gem
 		local left = (SNOW.ReelQueue[owner] or 1) - 1
 		SNOW.ReelQueue[owner] = left > 0 and left or nil
@@ -3015,14 +3016,15 @@ do
 		end
 	end
 
-	function SNOW.queueReveal(owner, plot, slot, gem)
+	-- say() runs once the opener has seen the gem: messages that would spoil it go there
+	function SNOW.queueReveal(owner, plot, slot, gem, say)
 		local token = game:GetService("HttpService"):GenerateGUID(false)
 		local depth = (SNOW.ReelQueue[owner] or 0) + 1
 		SNOW.ReelQueue[owner] = depth
-		SNOW.ReelTokens[token] = {owner=owner, plot=plot, slot=slot, gem=gem}
+		SNOW.ReelTokens[token] = {owner=owner, plot=plot, slot=slot, gem=gem, say=say}
 		if slot then SNOW.Unrevealed[gem] = token end
-		-- A lost client event cannot hide a gem forever. Allow 9s per queued secret reel.
-		task.delay(5 + depth * 9, reveal, token)
+		-- A lost client event cannot hide a gem forever. Allow 12s per queued secret reveal.
+		task.delay(5 + depth * 12, reveal, token)
 		return token
 	end
 
@@ -3498,8 +3500,9 @@ local function questProgress(player, kind, amount)
 end
 
 -- Collection: remembers every item you've unboxed; finishing a crate's set pays a bonus
-local function markFound(player, gemId)
+local function markFound(player, gemId, tell)
 	local prof = profile[player]
+	tell = tell or function(text) shopEvent:FireClient(player, "Notify", text) end
 	if not prof then return end
 	prof.Found = prof.Found or {}
 	if prof.Found[gemId] then return end
@@ -3515,20 +3518,21 @@ local function markFound(player, gemId)
 	prof.CollectionClaimed[key] = true
 	if def.Rarity==SNOW.Xmas.Tier and cosmetics[player] then
 		cosmetics[player].Owned.Lamp_Candy=true
-		shopEvent:FireClient(player,"Notify","Candy Cane Lights unlocked! Equip them in the Base Shop.")
+		tell("Candy Cane Lights unlocked! Equip them in the Base Shop.")
 	end
 	local reward = SNOW.gemReward(player, RARITIES[def.Rarity].GemReward * COLLECTION_REWARD_MULT)
 	local gems = getStat(player, "Gems")
 	if gems then
 		gems.Value += reward
 	end
-	shopEvent:FireClient(player, "Notify", "Collection complete: " .. SNOW.CrateName(RARITIES[def.Rarity]) .. "! +" .. reward .. " Gems")
+	tell("Collection complete: " .. SNOW.CrateName(RARITIES[def.Rarity]) .. "! +" .. reward .. " Gems")
 end
 
 -- First time you get each mutation: a small Gem prize
 local MUTATION_FIRST_REWARD = { Shiny = 10, Wet = 10, Golden = 15, Lucky = 15, Frozen = 20, Bloody = 25, Scorched = 30, Rainbow = 50, Zombified = 60 }
-local function markMutations(player, gem)
+local function markMutations(player, gem, tell)
 	local prof = profile[player]
+	tell = tell or function(text) shopEvent:FireClient(player, "Notify", text) end
 	if not prof or not gem or not gem.Mutation then return end
 	gem.Mutation=SNOW.UniqueMutations(gem.Mutation)
 	if not gem.Mutation then return end
@@ -3542,7 +3546,7 @@ local function markMutations(player, gem)
 			local reward = SNOW.gemReward(player, MUTATION_FIRST_REWARD[name] or 10)
 			local gems = getStat(player, "Gems")
 			if gems then gems.Value += reward end
-			shopEvent:FireClient(player, "Notify", "First " .. name .. " gem! +" .. reward .. " Gems")
+			tell("First " .. name .. " gem! +" .. reward .. " Gems")
 		end
 	end
 end
@@ -3632,10 +3636,12 @@ local function startCarry(player, carry, part)
 			shopEvent:FireClient(victim, "StealAlert", { Thief = player.UserId, ThiefName = player.DisplayName, Item = Social.LootName(carry) })
 		end
 	end
+	if carry.FromPlot then shopEvent:FireClient(player, "HeistStarted", {}) end
 	return true
 end
 
-local function endCarry(player)
+-- lost = the loot did not make it to the thief's base
+local function endCarry(player, lost)
 	local carry = carrying[player]
 	carrying[player] = nil
 	player:SetAttribute("CrateCarryMode", nil)
@@ -3643,8 +3649,9 @@ local function endCarry(player)
 		carry.Part:Destroy()
 	end
 	if carry and carry.FromPlot and carry.FromPlot.Owner then
-		shopEvent:FireClient(carry.FromPlot.Owner, "StealEnded", { Thief = player.UserId })
+		shopEvent:FireClient(carry.FromPlot.Owner, "StealEnded", { Thief = player.UserId, Saved = lost == true })
 	end
+	if carry and carry.FromPlot then shopEvent:FireClient(player, "HeistEnded", { Lost = lost == true }) end
 	Social.RestoreSpeed(player)
 	return carry
 end
@@ -3704,7 +3711,7 @@ end
 
 -- Drops whatever a player carries. Stolen loot goes back to its owner.
 local function dropCarry(player)
-	local carry = endCarry(player)
+	local carry = endCarry(player, true)
 	if carry and carry.FromPlot then
 		if returnStolen(carry) then
 			Social.TellVictim(carry, "You got your " .. Social.LootName(carry) .. " back!")
@@ -3886,7 +3893,7 @@ function SNOW.RevealHome(player,plot,carry)
 	return true
 end
 
-local function onBench(plot, i, player)
+local function onBench(plot, i, player, auto)
 	if player ~= plot.Owner or not benchUnlocked(plot, i) then return end
 	local state = plot.Benches[i]
 
@@ -3924,9 +3931,12 @@ local function onBench(plot, i, player)
 		local crate = plot.BenchCrates[i]
 		if crate then
 			local home = crate.CFrame
-			for k = 1, 6 do
-				crate.CFrame = home * CFrame.new(0, k * 0.1, 0) * CFrame.Angles(0, 0, math.rad(k % 2 == 0 and 12 or -12))
-				task.wait(0.08)
+			if not auto then shopEvent:FireClient(player, "CrateOpening", { Crate = crate, Rarity = state.Rarity, First = (profile[player] and profile[player].Unboxed or 0) < 3 }) end
+			for k = 1, 11 do -- harder and harder
+				local tilt = (k % 2 == 0 and 1 or -1) * (3 + k * 1.3)
+				crate.CFrame = home * CFrame.new(0, k * 0.07, 0) * CFrame.Angles(math.rad(tilt * 0.4), 0, math.rad(tilt))
+				if k % 3 == 1 then playSound(crate, SOUNDS.Click, 0.35, 0.7 + k * 0.06) end
+				task.wait(0.075)
 				if plot.Benches[i] ~= state or plot.Owner ~= player then return end
 			end
 			crate.CFrame = home
@@ -3978,6 +3988,8 @@ local function onBench(plot, i, player)
 			if prof.Boosts and (prof.Boosts.Clover or 0)>os.time() then chances.Lucky=.1 end
 			gem=rollGem(poolTier,luckFor(player),mutationMultFor(player),next(chances) and chances or nil,nil,Social.IndexBonus(player,poolTier))
 		end
+		-- Your very first gem is always at least Shiny
+		if (prof.Unboxed or 0)==0 and not ticket and not gem.Mutation then gem.Mutation="Shiny" end
 		if RARITIES[state.Rarity].Golden then
 			local list=gem.Mutation and gem.Mutation:split(" ") or {}
 			if not table.find(list,"Golden") then
@@ -3986,17 +3998,42 @@ local function onBench(plot, i, player)
 				gem.Mutation=table.concat(list," ")
 			end
 		end
-		if GEMS[gem.Id].Secret=="Secret" then titleHooks.unlock(player,"Secret") end
-		if gem.Id=="NorthStar" then titleHooks.unlock(player,"ChristmasMiracle") end
+		-- Rewards are given right away; the messages about them wait for the reveal
+		local later={}
+		local function tell(text) table.insert(later,text) end
+		for id,earned in pairs({Secret=GEMS[gem.Id].Secret=="Secret",ChristmasMiracle=gem.Id=="NorthStar"}) do
+			if earned and not (prof.Titles and prof.Titles[id]) then
+				titleHooks.unlock(player,id,true)
+				tell("New title unlocked! Equip it in Menu > Titles")
+			end
+		end
 		if gem.Mutation and gem.Mutation:find("Festive",1,true) then
-			shopEvent:FireClient(player,"Notify",(GEMS[gem.Id].DisplayName or gem.Id).." is feeling festive!")
+			tell((GEMS[gem.Id].DisplayName or gem.Id).." is feeling festive!")
 		end
 		-- The opener sees a spinning reel that lands on what they got
 		do
 			local d = GEMS[gem.Id]
-			local token = SNOW.queueReveal(player, plot, slot, gem)
+			local spot = plot.BenchParts[i].Position
+			local token = SNOW.queueReveal(player, plot, slot, gem, function()
+				if player.Parent then
+					for _,text in ipairs(later) do shopEvent:FireClient(player,"Notify",text) end
+				end
+				if d.Secret then
+					shopEvent:FireAllClients("SecretSky",{Kind=d.Secret,Position=spot,UserId=player.UserId,Finder=player.DisplayName})
+				end
+				-- Tell the whole server about Secrets, Exotics and stacked mutations (2+) on Legendary,
+				-- Mythic or Celestial gems. Chat only, see GemAnnouncer.
+				local stacked = gem.Mutation ~= nil and gem.Mutation:find(" ") ~= nil
+				local bigStack = stacked and (d.Rarity == 5 or d.Rarity == 6 or d.Rarity == 9)
+				if Social.IsDiscovery(gem.Id) and Social.BroadcastDiscovery then
+					Social.BroadcastDiscovery(player.Name,gem)
+				elseif d.Secret or bigStack or d.Tier == "Exotic" then
+					announceEvent:FireAllClients(player.Name, gemName(gem), d.Secret or (d.Tier == "Exotic" and "Exotic") or "Mutation")
+				end
+			end)
 			shopEvent:FireClient(player, "UnboxReel", { RevealToken = token, Rarity = RARITIES[poolTier].Page, Name = d.DisplayName or gem.Id,
-				Mutation = gem.Mutation, Color = d.Color:ToHex(), Secret = d.Secret, Tier = d.Tier, Income = gemIncome(gem) })
+				Mutation = gem.Mutation, Color = d.Color:ToHex(), Secret = d.Secret, Tier = d.Tier, Income = gemIncome(gem),
+				Model = Social.GemParts(gem) })
 		end
 		if slot then
 			plot.StandGems[slot] = gem
@@ -4008,8 +4045,8 @@ local function onBench(plot, i, player)
 		Social.Onboard(player,4)
 		if slot then Social.TryGroupOffer(player,true) end
 		Social.RecordGem(prof,gem,"pull")
-		markFound(player, gem.Id)
-		markMutations(player, gem)
+		markFound(player, gem.Id, tell)
+		markMutations(player, gem, tell)
 		Social.CountOpening()
 		questProgress(player, "Unbox")
 		local prof = profile[player]
@@ -4019,17 +4056,6 @@ local function onBench(plot, i, player)
 				or state.Rarity == SNOW.HN.Tier and "HighNoonCrate" or "Unbox")
 		end
 
-		-- Tell the whole server about Secrets and Mythic pulls
-		local def = GEMS[gem.Id]
-		local stacked = gem.Mutation ~= nil and gem.Mutation:find(" ") ~= nil -- 2+ mutations
-		-- Announced in chat only (see GemAnnouncer): secrets, and stacked mutations (2+) on
-		-- Legendary, Mythic or Celestial gems
-		local bigStack = stacked and (def.Rarity == 5 or def.Rarity == 6 or def.Rarity == 9)
-		if Social.IsDiscovery(gem.Id) and Social.BroadcastDiscovery then
-			Social.BroadcastDiscovery(player.Name,gem)
-		elseif def.Secret or bigStack or def.Tier == "Exotic" then
-			announceEvent:FireAllClients(player.Name, gemName(gem), def.Secret or (def.Tier == "Exotic" and "Exotic") or "Mutation")
-		end
 		if slot then
 			showStandGem(plot, slot)
 		end
@@ -5624,7 +5650,7 @@ task.spawn(function()
 				for i = 1, #plot.BenchParts do
 					local state = plot.Benches[i]
 					if state and not state.Opening and os.time() >= state.EndsAt and firstFreeStand(plot) then
-						onBench(plot, i, owner)
+						onBench(plot, i, owner, true)
 						break -- one per second so each opening is visible
 					end
 				end
@@ -8850,18 +8876,37 @@ do
 		root:Destroy()
 		return parts
 	end
+	local function gemPieces(id)
+		local root = Instance.new("Part")
+		root.Size = Vector3.one
+		root.Color = GEMS[id].Color
+		root.CFrame = CFrame.Angles(math.rad(45),0,math.rad(45))
+		root.Material = Enum.Material.Neon
+		models.Apply(root,id,1)
+		return pieces(root)
+	end
+	-- One gem for the unbox reveal, sent only to the player who opened it
+	local single = {}
+	function Social.GemParts(gem)
+		single[gem.Id] = single[gem.Id] or gemPieces(gem.Id)
+		local list = gem.Mutation or ""
+		local gold, ice = list:find("Golden",1,true), list:find("Frozen",1,true)
+		if not gold and not ice then return single[gem.Id] end
+		local out = {}
+		for i,p in ipairs(single[gem.Id]) do
+			local copy = table.clone(p)
+			if gold then copy[4] = copy[4]:Lerp(Color3.fromRGB(255,215,73),.35) end
+			if ice then copy[4] = copy[4]:Lerp(Color3.fromRGB(163,228,255),.35) end
+			out[i] = copy
+		end
+		return out
+	end
 	function Social.IndexModels(tier)
 		if type(tier) ~= "number" or not RARITIES[tier] then return nil end
 		if cache[tier] then return cache[tier] end
 		local data = {crate=pieces(makeCratePart(tier,nil)), gems={}}
 		for i,id in ipairs(REGULAR_BY_CRATE[tier]) do
-			local root = Instance.new("Part")
-			root.Size = Vector3.one
-			root.Color = GEMS[id].Color
-			root.CFrame = CFrame.Angles(math.rad(45),0,math.rad(45))
-			root.Material = Enum.Material.Neon
-			models.Apply(root,id,1)
-			data.gems[i] = pieces(root)
+			data.gems[i] = gemPieces(id)
 		end
 		cache[tier] = data
 		return data
@@ -10165,6 +10210,11 @@ Social.SpawnCollector=require(script.Parent:WaitForChild("CollectorService")).st
 	root=getRoot,stat=getStat,carry=carrying,benchUnlocked=benchUnlocked,duration=unboxTime,update=updateBench,
 	crate=makeCratePart,startCarry=startCarry,prompt=makePrompt,announce=announceEvent,unlock=titleHooks.unlock,
 	canBuy=canBuyPaidRandom,odds=Social.CrateOdds,save=savePlayer,mark=markMutations,gemName=gemName
+})
+-- The next-goal bar
+require(script.Parent:WaitForChild("EarlyGame")).start({
+	plots=plotOf,profile=profile,stat=getStat,prestige=prestigeOf,prestigeCost=prestigeCost,needs=prestigeRequirements,
+	standPrices=STAND_PRICES,startStands=START_STANDS,
 })
 
 -- ROBUX PURCHASES (Instant Steal)
