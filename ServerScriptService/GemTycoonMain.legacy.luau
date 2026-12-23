@@ -4367,8 +4367,9 @@ local function buildPlot(index)
 		end)
 	end
 
-	-- Keep slot order stable. Workbench1 flanks the entrance. Upstairs, benches precede the pads.
-	for i, spot in ipairs({ { -11, 1, -22 }, { 16, 1 }, { -16, floor2 }, { -16, floor3 }, { 0, 1 }, { 16, floor2 }, { 0, floor2 }, { 16, floor3 }, { 0, floor3 },
+	-- Keep slot order stable. The ground floor benches (1, 2 and 5) share one row inside the door.
+	-- Upstairs, benches precede the pads.
+	for i, spot in ipairs({ { -12, 1, -26 }, { -23, 1, -26 }, { -16, floor2 }, { -16, floor3 }, { -34, 1, -26 }, { 16, floor2 }, { 0, floor2 }, { 16, floor3 }, { 0, floor3 },
 		{ -16, floor4 }, { 16, floor4 }, { 0, floor4 } }) do
 		local bench = makePart({ Name = "Workbench" .. i, Size = Vector3.new(9, 3, 5), CFrame = at(spot[1], spot[2] + 1.5, spot[3] or (spot[2]==1 and D/2-7 or D/2-15)),
 			Color = Color3.fromRGB(120, 80, 45), Material = Enum.Material.WoodPlanks, Parent = model })
@@ -4659,17 +4660,17 @@ local function buildPlot(index)
 		end)
 	end
 
-	-- Upgrade rows at the back left, clear of the doorway and stands.
+	-- Upgrade rows centred at the back, at the end of the carpet.
 	local function makeButton(name, x, text)
-		local button = makePart({ Name = name, Size = Vector3.new(5, 0.4, 5), CFrame = at(x, 1.2, 20),
+		local button = makePart({ Name = name, Size = Vector3.new(5, 0.4, 5), CFrame = at(x, 1.2, 22),
 			Color = GREEN, Material = Enum.Material.Neon, Parent = model })
 		return button, addLabel(button, text or "")
 	end
-	plot.StandButton, plot.StandButtonLabel = makeButton("Buy_Stand", -32)
-	plot.BenchButton = makeButton("Buy_Workbench2", -24, "Workbench #2\n" .. WORKBENCH2_PRICE .. " Gems")
+	plot.StandButton, plot.StandButtonLabel = makeButton("Buy_Stand", 0)
+	plot.BenchButton = makeButton("Buy_Workbench2", -8, "Workbench #2\n" .. WORKBENCH2_PRICE .. " Gems")
 	local fasterPct = math.floor(FAST_UNBOX_BONUS * 100 + 0.5)
 	local plusPct = math.floor(FAST_UNBOX_PLUS_BONUS * 100 + 0.5)
-	plot.FastButton = makeButton("Buy_FastUnbox", -16, "Faster Unboxing (" .. fasterPct .. "%)\n" .. formatNumber(FAST_UNBOX_PRICE) .. " Gems")
+	plot.FastButton = makeButton("Buy_FastUnbox", 8, "Faster Unboxing (" .. fasterPct .. "%)\n" .. formatNumber(FAST_UNBOX_PRICE) .. " Gems")
 	plot.BenchButton.Color = Color3.fromRGB(80, 200, 255)
 	plot.FastButton.Color = Color3.fromRGB(80, 200, 255)
 
@@ -4687,9 +4688,9 @@ local function buildPlot(index)
 		end)
 		return button
 	end
-	plot.RobuxBenchButton = makeRobuxButton("Robux_Workbench2", -24,
+	plot.RobuxBenchButton = makeRobuxButton("Robux_Workbench2", -8,
 		"Workbench #2\n" .. WORKBENCH2_ROBUX_PRICE .. " R$", "Workbench2Paid", WORKBENCH2_PRODUCT_ID)
-	plot.RobuxFastButton = makeRobuxButton("Robux_FastUnbox", -16,
+	plot.RobuxFastButton = makeRobuxButton("Robux_FastUnbox", 8,
 		"Faster Unboxing+ (+" .. plusPct .. "%)\n" .. FAST_UNBOX_ROBUX_PRICE .. " R$", "FastUnboxPlus", FAST_UNBOX_PRODUCT_ID)
 
 	plot.StandButton.Touched:Connect(function(hit)
