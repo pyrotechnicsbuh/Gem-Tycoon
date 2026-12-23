@@ -19,11 +19,11 @@ Both OLD_* scripts were disabled in the Studio baseline. Their source is backed 
 
 The three shared modules live in ReplicatedStorage. BaseDecor supplies base visuals and index previews. RobuxStore supplies store configuration for the server and GemIndexUI. MarketRange is used by CashShopUI, GearShopUI and GemIndexUI.
 
-The 22 client files live under StarterPlayerScripts/StarterPlayerScripts on disk. This maps to StarterPlayer → StarterPlayerScripts in Studio. Preserve the doubled directory while sync is active.
+The 23 client files live under StarterPlayerScripts/StarterPlayerScripts on disk. This maps to StarterPlayer → StarterPlayerScripts in Studio. Preserve the doubled directory while sync is active.
 
 - GemIndexUI/init.local.luau represents the parent LocalScript. CollectionView and PrestigeView are child modules.
 - MenuStyle is shared by the index, shop, collector, rewards and announcement interfaces.
-- HUD, Hotbar, GemTutorial and GemPromptFilter cover player interaction. WeatherFX, GemFX, UnboxReel, Showtime, BackgroundMusic and CrateCarryPose cover presentation. UnboxReel shows the reveal the server already decided; SNOW.queueReveal holds the gem and its messages until the client reports it. Showtime draws the first-visit flyover, steal chases and the next-goal bar, whose values come from ServerScriptService/EarlyGame. Check AdminPanel, TitleTags and WatchGemAd for their respective features.
+- HUD, Hotbar, GemTutorial and GemPromptFilter cover player interaction. WeatherFX, GemFX, UnboxReel, Showtime, BackgroundMusic and CrateCarryPose cover presentation. UnboxReel shows the reveal the server already decided; SNOW.queueReveal holds the gem and its messages until the client reports it. Juice adds instant local feedback to grabbing, placing, opening and collecting, and reads the EndsAt and Opening attributes on BenchCrate. Showtime draws the first-visit flyover, steal chases and the next-goal bar, whose values come from ServerScriptService/EarlyGame. Check AdminPanel, TitleTags and WatchGemAd for their respective features.
 
 The inventory and direct import checks use tests/scripts.json. They cover the current literal require patterns. Runtime remotes, instance properties and module execution still need Studio verification.
 

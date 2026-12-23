@@ -121,11 +121,10 @@ local function oneIn(chance)
 end
 
 -- Camera: a quick shake and a small zoom. Both always return to normal.
-local normalFov
+local normalFov = 70 -- nothing else changes the view, and a value read mid-zoom would stick
 local function punch(amount, seconds)
 	local camera = workspace.CurrentCamera
 	if not camera or calm() then return end
-	normalFov = normalFov or camera.FieldOfView
 	camera.FieldOfView = normalFov - amount
 	tween(camera, seconds, { FieldOfView = normalFov }, Enum.EasingStyle.Elastic)
 end
@@ -377,7 +376,7 @@ local function cinematic(data, show, onReveal)
 		Text = "", TextScaled = true, TextColor3 = Color3.fromRGB(126, 238, 138), ZIndex = 10 }, screen)
 	make("UIStroke", { Color = INK, Thickness = 2.5 }, income)
 	countUp(income, data.Income, 0.9)
-	if data.Odds then
+	if data.Odds and data.Odds < 0.1 then -- only worth showing when it's rare
 		label({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.868), Size = UDim2.fromScale(0.6, 0.038),
 			Text = oneIn(data.Odds) .. " BASE ODDS", TextScaled = true, TextColor3 = Color3.fromRGB(200, 195, 215), Font = Enum.Font.GothamBold,
 			ZIndex = 10 }, screen)
@@ -417,6 +416,7 @@ local function play(data, finished)
 	if not crate then return end
 	local crateColor = Color3.fromHex(crate.Color)
 	local show = SHOWS[data.Secret or data.Tier or ""] or PLAIN
+	local first = data.First and show.Level < 3 -- your very first gem always gets the big reveal
 	local hurry = #queue >= 2 -- several waiting (Auto Open): keep them moving
 
 	-- the odds shown are the crate's base odds, before luck
@@ -511,7 +511,7 @@ local function play(data, finished)
 	-- Spin time depends on the crate only, never on the result, so it can't give the gem away
 	local center = (580 - 32) / 2
 	local landing = (TARGET - 1) * TILE + TILE / 2 + math.random(-36, 36)
-	local seconds = hurry and 1.8 or data.Rarity <= 2 and 2.8 or data.Rarity <= 4 and 3.4 or 4.2
+	local seconds = hurry and 1.8 or first and 2.2 or data.Rarity <= 2 and 2.8 or data.Rarity <= 4 and 3.4 or 4.2
 	local spin = tween(strip, seconds, { Position = UDim2.fromOffset(center - landing, 0) }, Enum.EasingStyle.Quint)
 	local last = 0
 	while spin.PlaybackState == Enum.PlaybackState.Playing or spin.PlaybackState == Enum.PlaybackState.Begin do
@@ -538,6 +538,15 @@ local function play(data, finished)
 		task.wait(0.4)
 		popup.Visible = false
 		cinematic(data, show, finished)
+		return
+	end
+
+	if first then
+		local shine = show.Color or Color3.fromHex(data.Color):Lerp(GOLD, 0.6)
+		sound(PING, 1.5, 0.7)
+		task.wait(0.35)
+		popup.Visible = false
+		cinematic(data, { Level = 4, Color = shine, Title = "YOUR FIRST GEM!", Build = 1, Hold = 2.2 }, finished)
 		return
 	end
 
