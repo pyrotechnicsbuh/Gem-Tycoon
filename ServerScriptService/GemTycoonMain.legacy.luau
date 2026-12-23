@@ -8251,26 +8251,19 @@ do
 		end
 		return tostring(math.floor(n))
 	end
-	-- Capture lifetime totals once, including any pre-reset offline payout.
-	-- Donators continue to rank by the original lifetime Robux total.
-	function SNOW.StartBoards(p)
-		p.BoardStartV2=p.BoardStartV2 or {TotalEarned=p.TotalEarned or 0,Playtime=p.Playtime or 0}
-	end
+	-- All plaza boards rank lifetime totals, including play before the reset.
 	function SNOW.BoardScore(p,key)
-		if key=="RobuxSpent" then return math.floor(p.RobuxSpent or 0) end
-		local start=p.BoardStartV2 and p.BoardStartV2[key]
-		if start==nil then return 0 end
-		return math.max(0,math.floor((p[key] or 0)-start))
+		return math.max(0,math.floor(p[key] or 0))
 	end
 	-- Side = where the #1 player's statue goes on top of the board (-1 left corner, 0 middle, 1 right corner)
-	local earningsStore = DataStoreService:GetOrderedDataStore("LB_TotalEarned_v2")
+	local earningsStore = DataStoreService:GetOrderedDataStore("LB_TotalEarned_v1")
 	local LEADERBOARDS = {
 		{ Key = "TotalEarned", Title = "TOP EARNERS", Tag = "#1 Earner", Color = Color3.fromRGB(255, 205, 70), Side = -1, Pose = "Sit",
 			Store = earningsStore, Format = function(v) return "$" .. short(v) end },
 		{ Key = "RobuxSpent", Title = "TOP DONATORS", Tag = "#1 Donator", Color = Color3.fromRGB(110, 235, 130), Side = 0, Pose = "Stand",
 			Store = DataStoreService:GetOrderedDataStore("LB_RobuxSpent_v1"), Format = function(v) return "R$ " .. short(v) end },
 		{ Key = "Playtime", Title = "TOP PLAYTIME", Tag = "#1 Playtime", Color = Color3.fromRGB(195, 140, 255), Side = 1, Pose = "Sit",
-			Store = DataStoreService:GetOrderedDataStore("LB_Playtime_v2"), Format = function(v) return string.format("%dh %02dm", math.floor(v/3600), math.floor(v/60)%60) end },
+			Store = DataStoreService:GetOrderedDataStore("LB_Playtime_v1"), Format = function(v) return string.format("%dh %02dm", math.floor(v/3600), math.floor(v/60)%60) end },
 	}
 	local RANK_COLORS = { Color3.fromRGB(255, 200, 50), Color3.fromRGB(200, 205, 215), Color3.fromRGB(215, 135, 75) }
 
@@ -8534,7 +8527,7 @@ do
 		end
 	end
 	local cleared = {} -- ["userId:Key"] = true once a 0 has been taken off the board this server
-	-- Earnings since the reset only go up. Explicit wipes clear the entry separately.
+	-- Lifetime earnings only go up. Explicit wipes clear the entry separately.
 	SNOW.PushEarnings = function(player, total)
 		local ok, err = pcall(function()
 			earningsStore:UpdateAsync(tostring(player.UserId), function(previous)
@@ -9756,7 +9749,6 @@ local function loadPlayer(player)
 	end
 	dataLoaded[player] = true
 	autoClaim(player)
-	if ok and profile[player] then SNOW.StartBoards(profile[player]) end
 end
 
 -- Preserve donations committed by another save or server while a player was leaving.

@@ -8,7 +8,7 @@ local function section(src,first,last)
 	return src:sub(i,assert(src:find(last,i+#first,true),last)-1).."\n"
 end
 assert(main:find('"LB_RobuxSpent_v1"',1,true))
-assert(main:find('"LB_TotalEarned_v2"',1,true) and main:find('"LB_Playtime_v2"',1,true))
+assert(main:find('"LB_TotalEarned_v1"',1,true) and main:find('"LB_Playtime_v1"',1,true))
 local code=[=[
 local Social={Onboard=function() end}
 local SNOW={gemReward=function(_,n) return n end}
@@ -25,7 +25,7 @@ local RARITIES={[3]={Name="Rare"}}
 ]=]..section(main,"local GROUP_ID =","local VIP_GAMEPASS_ID")
 ..section(main,"function Social.TryGroupOffer(","-- Stash upgrades:")
 ..section(main,"function Social.GroupReward(","-- Runs after a player's save loads")
-..section(main,"function SNOW.StartBoards(","-- Side = where the #1")
+..section(main,"function SNOW.BoardScore(","-- Side = where the #1")
 ..[=[
 -- Returning player and claimed reward both suppress the offer.
 p.TutorialDone=true
@@ -49,12 +49,12 @@ player.GroupOfferReady=nil
 Social.TryGroupOffer(player,true)
 assert(not player.GroupOfferReady)
 local totals={TotalEarned=40005,Playtime=7200,RobuxSpent=500}
-SNOW.StartBoards(totals)
-assert(SNOW.BoardScore(totals,"TotalEarned")==0 and SNOW.BoardScore(totals,"Playtime")==0)
+assert(SNOW.BoardScore({},"TotalEarned")==0 and SNOW.BoardScore({},"Playtime")==0)
+assert(SNOW.BoardScore(totals,"TotalEarned")==40005 and SNOW.BoardScore(totals,"Playtime")==7200)
+totals.BoardStartV2={TotalEarned=40005,Playtime=7200}
 totals.TotalEarned+=40.5
 totals.Playtime+=10
-SNOW.StartBoards(totals)
-assert(SNOW.BoardScore(totals,"TotalEarned")==40 and SNOW.BoardScore(totals,"Playtime")==10)
+assert(SNOW.BoardScore(totals,"TotalEarned")==40045 and SNOW.BoardScore(totals,"Playtime")==7210)
 assert(SNOW.BoardScore(totals,"RobuxSpent")==500 and totals.Playtime==7210)
 
 -- Mock the join dialog, cooldown, server membership check and tutorial GUI.
@@ -105,6 +105,6 @@ groupAction(true)
 groupAction(false)
 assert(wallet.Value==50 and #p.PendingCrates==1 and p.PendingCrates[1]==3)
 assert(groupMember[player] and p.GroupRewardClaimed)
-return "Group offer, join retries, one-time reward and leaderboard reset passed"
+return "Group offer, join retries, one-time reward and lifetime leaderboard scores passed"
 ]=]
 return assert(loadstring(code))()

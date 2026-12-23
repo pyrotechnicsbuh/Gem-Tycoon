@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Added a one-time group invitation after the first gem placement and tutorial completion. Joining through RewardsUI automatically claims 50 Gems and a Rare Crate once membership is confirmed.
-- Reset Top Earners and Top Playtime for a fresh start. Players keep their lifetime stats and Top Donators keeps all Robux spending.
+- Restored all-time Top Earners and Top Playtime rankings, including progress earned after the reset. Top Donators is unchanged.
 
 - Restored the Uncommon crate's Ancient Coin Secret and separated its model from the Collector Coin stack. Existing Cache coins keep their income and collection credit.
 - Fixed the base sign to show “1 like” both on refresh and after a vote.

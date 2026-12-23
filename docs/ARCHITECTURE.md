@@ -35,7 +35,7 @@ Both Join buttons use the native group prompt. A successful join starts a server
 
 ## Plaza rankings
 
-Top Earners and Top Playtime use `LB_TotalEarned_v2` and `LB_Playtime_v2`. `BoardStartV2` saves each player's lifetime totals once after their first load and offline payout on the new version. Subsequent rankings use the difference from those totals. Personal records, playtime rewards and title progress continue to use lifetime values. Top Donators keeps the unchanged `LB_RobuxSpent_v1` store and lifetime score.
+Top Earners and Top Playtime rank lifetime `TotalEarned` and `Playtime` from player saves using `LB_TotalEarned_v1` and `LB_Playtime_v1`. The server ignores any old `BoardStartV2` offsets. Top Donators keeps the original `LB_RobuxSpent_v1` store and lifetime score.
 
 ## Studio checks still needed
 
