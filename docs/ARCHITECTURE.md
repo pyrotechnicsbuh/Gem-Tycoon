@@ -27,6 +27,12 @@ The 21 client files live under StarterPlayerScripts/StarterPlayerScripts on disk
 
 The inventory and direct import checks use tests/scripts.json. They cover the current literal require patterns. Runtime remotes, instance properties and module execution still need Studio verification.
 
+## Menu navigation
+
+The SHOP and MY STUFF buttons remember separate pages. Both use GemIndexUI.Panel so Rewards, admin, the compact HUD and market range checks can keep observing one visibility signal. The internal Shop and Store keys still route to Base Decor and Robux Store. Prestige remains separate. MenuStyle provides the tab art, palettes, button feedback and shine. The mobile tab strips scroll horizontally.
+
+For purchase QA, use an isolated Studio session with mock saves and a character near the market. On a PC and a phone, check both HUD shortcuts, the stall, each decor group, the filter, Cash and Gems purchases, equipping, all personal tabs and the Roblox purchase prompt. Dismiss the test prompt without confirming payment.
+
 ## Group offer and rewards
 
 Only a new save starts with `GroupOfferStage` set to `waiting`. The first stand placement, including automatic placement after unboxing, switches it to `placed`. Once the player has also collected cash, the server consumes the offer. RewardsUI waits for the tutorial's closing hint to disappear and checks membership before showing Join and Later. Later dismisses the one-time offer. The regular Rewards panel remains available.

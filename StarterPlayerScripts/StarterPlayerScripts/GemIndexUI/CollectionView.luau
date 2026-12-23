@@ -1,5 +1,5 @@
 -- Gem Index. Only the selected crate has live ViewportFrames.
-return function(page, panel, catalogValue, remote, formatMoney, formatTime)
+return function(page, panel, catalogValue, remote, formatMoney, formatTime, M)
 	local hex = Color3.fromHex
 	local white, muted, gold = hex("F8F5FF"),hex("B8B3CC"),hex("FFD250")
 	local palette = {Common="CBC9DB", Uncommon="7DE397", Rare="72BCFF", Epic="C592FF",
@@ -188,6 +188,7 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 			local known=state.found[i][j]
 			local f=box(body,"Gem"..j,x,y,cw,149,Color3.new(1,1,1))
 			gradient(f,hex("252131"):Lerp(color,.15),hex("252131"),90)
+			if tier~="Common" and tier~="Uncommon" then M.shine(f) end
 			text(f,10,4,cw-86,22,tier=="Exotic" and "EXOTIC • BONUS" or tier:upper(),color,12)
 			text(f,cw-76,4,66,22,chance(state.odds[i].items[j]),white,13,right)
 			if known and mesh then
@@ -209,6 +210,7 @@ return function(page, panel, catalogValue, remote, formatMoney, formatTime)
 			for j,secret in ipairs(crate.Secrets) do
 				local f=box(body,"Secret"..j,((j-1)%n)*(sw+10),y+math.floor((j-1)/n)*92,sw,82,hex("2D253A"))
 				local kind=secret.Kind
+				M.shine(f)
 				local name=state.secrets[i][j]
 				text(f,12,6,sw-100,20,kind=="Secret" and "SECRET" or kind:upper().." SECRET",hex(palette[kind] or "FFFFFF"),12)
 				text(f,sw-85,6,73,20,chance(state.odds[i].secrets[j]),muted,12,right)

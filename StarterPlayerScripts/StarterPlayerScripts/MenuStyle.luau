@@ -118,6 +118,211 @@ function M.icon(p,kind,x,y,w,h,color)
 	end
 	return v
 end
+-- Shared menu artwork. All icons are built locally, with no asset requests.
+local Tween=game:GetService("TweenService")
+local ink=hex("170F27")
+local plum=hex("B97BFF")
+local function edge(obj,color,width)
+	local line=obj:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke",obj)
+	line.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+	line.Color=color
+	line.Thickness=width
+	return line
+end
+local function animate(obj,seconds,style,goal)
+	local anim=Tween:Create(obj,TweenInfo.new(seconds,style,Enum.EasingDirection.Out),goal)
+	anim:Play()
+	return anim
+end
+
+function M.press(b)
+	if b:FindFirstChildOfClass("UIScale") then return end
+	local scale=Instance.new("UIScale",b)
+	local down=false
+	local function release()
+		if not down then return end
+		down=false
+		animate(scale,.17,Enum.EasingStyle.Back,{Scale=1})
+	end
+	b.InputBegan:Connect(function(input)
+		local kind=input.UserInputType
+		if kind==Enum.UserInputType.MouseButton1 or kind==Enum.UserInputType.Touch or input.KeyCode==Enum.KeyCode.ButtonA then
+			down=true
+			animate(scale,.08,Enum.EasingStyle.Quad,{Scale=.94})
+		end
+	end)
+	b.InputEnded:Connect(release)
+	b.MouseLeave:Connect(release)
+	b.Activated:Connect(release)
+	b:GetPropertyChangedSignal("Visible"):Connect(release)
+end
+
+local function symbol(parent,key,small)
+	local art=Instance.new("Frame")
+	art.Name="Icon"
+	art.BackgroundTransparency=1
+	art.AnchorPoint=Vector2.new(.5,.5)
+	art.Size=UDim2.fromOffset(28,28)
+	art.Position=UDim2.new(0,small and 16 or 21,.5,0)
+	art.Parent=parent
+	if small then Instance.new("UIScale",art).Scale=.75 end
+	local function shape(x,y,w,h,r,c,angle,border)
+		local f=Instance.new("Frame")
+		f.AnchorPoint=Vector2.new(.5,.5)
+		f.Position=UDim2.fromOffset(x,y)
+		f.Size=UDim2.fromOffset(w,h)
+		f.BackgroundColor3=hex(c)
+		f.BorderSizePixel=0
+		f.Rotation=angle or 0
+		M.round(f,r)
+		if border~=false then edge(f,ink,1.7) end
+		f.Parent=art
+	end
+	if key=="Gem Index" or key=="Gems" then
+		shape(14,14,18,18,4,"17BFFF",45)
+		shape(13,11,12,12,3,"6CFAFF",45,false)
+		shape(10,9,7,3,2,"FFFFFF",-45,false)
+	elseif key=="Shop" or key=="Walls" then
+		shape(14,17,21,17,4,"FF8856")
+		shape(14,9,19,19,3,"FF5255",45)
+		shape(14,18,19,14,2,"FFBA64",0,false)
+		shape(14,20,7,10,2,"7A4134")
+	elseif key=="Store" or key=="Gamepasses" then
+		shape(14,14,22,22,4,"64E8A1",16)
+		shape(14,14,9,9,1,"214B49",16)
+		shape(11,5,11,2,1,"D0FFE9",16,false)
+	elseif key=="Backpack" or key=="Starter" then
+		shape(14,6,11,8,4,"FFCD57")
+		shape(14,15,21,22,6,"FE8756")
+		shape(14,19,17,9,3,"FFD654")
+		shape(14,16,5,6,1,"FFFCDE")
+	elseif key=="Quests" then
+		shape(14,15,19,23,3,"FFF4CD",-7)
+		shape(13,4,10,5,2,"FF965C",-7)
+		shape(11,17,9,4,2,"168B6D",45,false)
+		shape(17,15,13,4,2,"168B6D",-50,false)
+	elseif key=="Titles" then
+		for i=-1,1 do shape(14+i*8,13,8,16,3,"FFCA31",i*20) end
+		shape(14,20,24,8,3,"FFD649")
+		shape(14,18,6,6,2,"F0497A",45)
+	elseif key=="Achievements" or key=="Donate" then
+		shape(9,20,8,14,1,"EF4670",22)
+		shape(19,20,8,14,1,"EF4670",-22)
+		shape(14,11,19,19,10,"FFB22A")
+		shape(14,11,10,10,2,"FFF5A4",45,false)
+	elseif key=="Stats" or key=="Floors" then
+		for i,c in ipairs({"49E1F7","A784FF","8EEF80"}) do
+			shape(8*i-2,24-i*3,7,6*i+2,2,c)
+		end
+	elseif key=="Settings" then
+		for i=0,3 do shape(14,14,24,8,2,"BCD5FF",i*45) end
+		shape(14,14,19,19,10,"BCD5FF",0,false)
+		shape(14,14,9,9,5,"564388")
+	elseif key=="Money" then
+		for i=0,2 do shape(14,21-i*7,21,7,3,"FFCB30",-8) end
+	elseif key=="Potions" or key=="Lights" then
+		shape(14,7,9,12,2,"CBF6FF")
+		shape(14,4,13,5,2,"FFB843")
+		shape(14,18,20,17,8,"F25CBB")
+		shape(10,15,7,3,2,"FFFFFF",-35,false)
+	else
+		shape(14,14,19,19,4,"E69BFF",45)
+	end
+end
+
+function M.menuButton(b,key,small)
+	M.round(b,small and 10 or 12)
+	edge(b,ink,2.5)
+	b.AutoButtonColor=false
+	b.BackgroundColor3=white
+	local paint=Instance.new("UIGradient",b)
+	paint.Name="Paint"
+	paint.Rotation=90
+	local title=M.text(b,b.Text,0,0,1,1,small and 16 or 20,white,Enum.TextXAlignment.Center)
+	title.Name="Title"
+	title.Font=Enum.Font.FredokaOne
+	title.Position=UDim2.fromOffset(small and 30 or 37,0)
+	title.Size=UDim2.new(1,small and -36 or -44,1,0)
+	b.TextTransparency=1
+	symbol(b,key,small)
+	M.press(b)
+end
+
+function M.select(b,active,shop)
+	local bright=shop and hex("FFF37B") or hex("DA9BFF")
+	local shade=shop and hex("FF9B1C") or hex("8843EE")
+	local top=active and bright or hex("5D537B")
+	local bottom=active and shade or hex("332D49")
+	b.Paint.Color=ColorSequence.new({
+		ColorSequenceKeypoint.new(0,top:Lerp(white,.3)),ColorSequenceKeypoint.new(.1,top),
+		ColorSequenceKeypoint.new(.82,bottom),ColorSequenceKeypoint.new(1,bottom:Lerp(ink,.27))})
+	b.Title.TextColor3=active and shop and ink or white
+	b.Title.TextStrokeColor3=ink
+	b.Title.TextStrokeTransparency=active and shop and 1 or .42
+end
+
+function M.shell(panel,group)
+	local shop=group=="Shop"
+	local accent=shop and gold or plum
+	M.round(panel,19)
+	M.tint(panel,shop and hex("62401F") or hex("55258A"),hex("221832"),85)
+	panel.BackgroundTransparency=0
+	edge(panel,accent,4)
+	local header=panel:FindFirstChild("MenuTitle")
+	if not header then
+		header=M.text(panel,"",0,0,0,0,27,accent,Enum.TextXAlignment.Center)
+		header.Name="MenuTitle"
+		header.Font=Enum.Font.FredokaOne
+		header.TextStrokeTransparency=.12
+		header.TextStrokeColor3=ink
+		header.Position=UDim2.fromOffset(10,10)
+		header.Size=UDim2.fromOffset(139,42)
+	end
+	header.TextColor3=accent
+	header.Text=group=="Prestige" and "" or shop and "SHOP" or "MY STUFF"
+end
+
+function M.animateMenu(panel)
+	local function button(b)
+		if not b:IsA("GuiButton") then return end
+		M.press(b)
+		if b:IsA("TextButton") and b.BackgroundTransparency<.5 and not b:FindFirstChild("Paint") and not b:FindFirstChildOfClass("UIGradient") then
+			if not b:FindFirstChildOfClass("UIStroke") then edge(b,ink,2) end
+			local g=Instance.new("UIGradient",b)
+			g.Rotation=90
+			g.Color=ColorSequence.new(Color3.new(1,1,1),hex("D4CCEB"))
+		end
+	end
+	for _,v in ipairs(panel:GetDescendants()) do button(v) end
+	panel.DescendantAdded:Connect(button)
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if panel.Visible then
+			panel.Position=UDim2.fromScale(.5,.56)
+			animate(panel,.29,Enum.EasingStyle.Back,{Position=UDim2.fromScale(.5,.5)})
+		end
+	end)
+end
+
+function M.shine(card)
+	local film=Instance.new("Frame")
+	film.Name="Shine"
+	film.Size=UDim2.fromScale(1,1)
+	film.BackgroundColor3=Color3.new(1,1,1)
+	film.BorderSizePixel=0
+	film.Active=false
+	M.round(film,10)
+	local g=Instance.new("UIGradient",film)
+	g.Rotation=20
+	g.Transparency=NumberSequence.new({
+		NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.36,1),
+		NumberSequenceKeypoint.new(.5,.79),NumberSequenceKeypoint.new(.64,1),NumberSequenceKeypoint.new(1,1)})
+	g.Offset=Vector2.new(-1,0)
+	film.Parent=card
+	local shine=Tween:Create(g,TweenInfo.new(3.2,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,false,2.6),{Offset=Vector2.new(1,0)})
+	shine:Play()
+	film.Destroying:Once(function() shine:Cancel() end)
+end
+
 -- Shared, non-interactive HUD notices below the event title and timer.
 local stack,sequence=nil,0
 function M.notice(message,color,duration,key,urgent)

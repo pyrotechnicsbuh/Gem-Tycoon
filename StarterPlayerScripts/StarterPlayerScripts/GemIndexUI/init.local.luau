@@ -1,5 +1,5 @@
 --[[
-	Gem Tycoon: "Gem Index" button + menu.
+	Gem Tycoon: SHOP and MY STUFF, with a separate Prestige shortcut.
 	Shows every crate's drop chance and unbox time, every item with its
 	income and odds, secrets as ??? with hints, and mutations.
 	Data comes from ReplicatedStorage.GemCatalog (written by the server).
@@ -89,16 +89,25 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local openButton = Instance.new("TextButton")
 openButton.Name = "OpenGemIndex"
 openButton.AnchorPoint = Vector2.new(0, 0.5)
-openButton.Position = UDim2.new(0, 12, 0.5, 0)
-openButton.Size = UDim2.fromOffset(130, 46)
+openButton.Position = UDim2.new(0, 12, 0.5, 42)
+openButton.Size = UDim2.fromOffset(130, 43)
 openButton.BackgroundColor3 = DARK
-openButton.Text = "Menu"
+openButton.Text = "MY STUFF"
 openButton.TextColor3 = GOLD
 openButton.Font = Enum.Font.GothamBlack
 openButton.TextSize = 20
 openButton.Parent = gui
 corner(openButton, 12)
 stroke(openButton, GOLD, 2)
+local shopButton=openButton:Clone()
+shopButton.Name="OpenShop"
+shopButton.Position=UDim2.new(0,12,.5,-8)
+shopButton.Text="SHOP"
+shopButton.Parent=gui
+M.menuButton(openButton,"Backpack")
+M.menuButton(shopButton,"Shop")
+M.select(openButton,true,false)
+M.select(shopButton,true,true)
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -136,20 +145,45 @@ tabLayout.FillDirection = Enum.FillDirection.Horizontal
 tabLayout.Padding = UDim.new(0, 8)
 tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 tabLayout.Parent = tabBar
+local tabInset=Instance.new("UIPadding",tabBar)
+tabInset.PaddingTop=UDim.new(0,3)
+tabInset.PaddingLeft=UDim.new(0,4)
+tabInset.PaddingRight=UDim.new(0,4)
 
-local lastMenuTab = "Gem Index" -- the menu reopens on the last menu tab you used
+-- Keep legacy page keys for the stalls, Prestige and existing refresh handlers.
+local menu={last={Shop="Shop",Stuff="Gem Index"},active="Stuff",
+	paths={Shop="Shop",Store="Shop",Prestige="Prestige"},
+	order={["Gem Index"]=1,Backpack=2,Quests=3,Titles=4,Achievements=5,Stats=6,Settings=7,Shop=1,Store=2},
+	names={Shop="Base Decor",Store="Robux Store"}}
+function menu.resizeTabs()
+	local count=menu.active=="Shop" and 2 or 7
+	local titleWidth=panel.AbsoluteSize.X>=1060 and 146 or 0
+	panel.MenuTitle.Visible=titleWidth>0
+	tabBar.Position=UDim2.fromOffset(10+titleWidth,7)
+	tabBar.Size=UDim2.new(1,-68-titleWidth,0,50)
+	local w=math.max(1,panel.AbsoluteSize.X-68-titleWidth-8)
+	local width=math.max(menu.active=="Shop" and 100 or 124,math.floor((w+8)/count)-8)
+	for _,tab in pairs(tabButtons) do tab.Size=UDim2.fromOffset(width,42) end
+	tabBar.CanvasSize=UDim2.fromOffset(count*(width+8),0)
+end
 local function showTab(name)
-	for tabName, page in pairs(pages) do
-		local on = tabName == name
-		page.Visible = on
-		tabButtons[tabName].BackgroundColor3 = on and GOLD or TAB_OFF
-		tabButtons[tabName].TextColor3 = on and DARK or Color3.new(1, 1, 1)
+	local group=menu.paths[name] or "Stuff"
+	local changed=menu.active~=group
+	menu.active=group
+	panel:SetAttribute("MenuGroup",group)
+	M.shell(panel,group)
+	if group~="Prestige" then menu.last[group]=name end
+	for tabName,page in pairs(pages) do
+		local on=tabName==name
+		local tab=tabButtons[tabName]
+		tab.Visible=group~="Prestige" and (menu.paths[tabName] or "Stuff")==group
+		M.select(tab,on,group=="Shop")
+		page.Visible=on
 	end
-	-- the Prestige page stands alone: no menu tabs, just the X to close it
-	local alone = name == "Prestige"
-	if not alone then lastMenuTab = name end
-	for tabName, button in pairs(tabButtons) do
-		button.Visible = not alone and tabName ~= "Prestige"
+	menu.resizeTabs()
+	if changed or not panel.Visible then
+		local offset=(menu.order[name] or 1)-1
+		tabBar.CanvasPosition=Vector2.new(offset*(tabButtons[name].Size.X.Offset+8),0)
 	end
 end
 
@@ -163,10 +197,11 @@ local function makePage(name, order)
 	pages[name] = page
 
 	local tab = Instance.new("TextButton")
-	tab.Size = UDim2.new(1/9,-8,0,40)
-	tab.LayoutOrder = order
+	tab.Size = UDim2.fromOffset(124,40)
+	tab.Visible = (menu.paths[name] or "Stuff")==menu.active
+	tab.LayoutOrder = menu.order[name] or order
 	tab.BackgroundColor3 = TAB_OFF
-	tab.Text = name
+	tab.Text = menu.names[name] or name
 	tab.Name = name.."Tab"
 	tab.TextColor3 = Color3.new(1, 1, 1)
 	tab.Font = Enum.Font.GothamBlack
@@ -174,12 +209,9 @@ local function makePage(name, order)
 	local tabText = Instance.new("UITextSizeConstraint")
 	tabText.MaxTextSize = 16
 	tabText.Parent = tab
-	local tabPad = Instance.new("UIPadding")
-	tabPad.PaddingLeft = UDim.new(0, 6)
-	tabPad.PaddingRight = UDim.new(0, 6)
-	tabPad.Parent = tab
 	tab.Parent = tabBar
-	corner(tab, 10)
+	M.menuButton(tab,name)
+	M.select(tab,false,false)
 	tabButtons[name] = tab
 	tab.MouseButton1Click:Connect(function()
 		showTab(name)
@@ -205,13 +237,16 @@ closeButton.Font = Enum.Font.GothamBlack
 closeButton.TextSize = 20
 closeButton.ZIndex=9
 closeButton.Parent = panel
-corner(closeButton, 8)
+corner(closeButton, 12)
+closeButton.Font=Enum.Font.FredokaOne
+closeButton.TextSize=24
 
 require(script:WaitForChild("CollectionView"))(indexPage,panel,catalogValue,
-	ReplicatedStorage:WaitForChild("ShopFunction"),formatMoney,formatTime)
+	ReplicatedStorage:WaitForChild("ShopFunction"),formatMoney,formatTime,M)
 
-openButton.MouseButton1Click:Connect(function()
-	panel.Visible = not panel.Visible
+openButton.Activated:Connect(function()
+	showTab(menu.last.Stuff)
+	panel.Visible=true
 end)
 -- CollectionView refreshes when the Index is shown.
 closeButton.MouseButton1Click:Connect(function()
@@ -233,28 +268,20 @@ do
 	prestigeButton.Parent = gui
 	corner(prestigeButton, 10)
 	stroke(prestigeButton, Color3.fromRGB(200, 160, 255), 2)
+	M.press(prestigeButton)
 	prestigeButton.MouseButton1Click:Connect(function()
 		if panel.Visible and pages.Prestige and pages.Prestige.Visible then
 			panel.Visible = false
 		else
-			panel.Visible = true
 			showTab("Prestige")
+			panel.Visible = true
 		end
 	end)
 	if tabButtons.Prestige then
 		tabButtons.Prestige.Visible = false
 	end
 end
--- Menu is always the menu: if Prestige is showing (or was the last thing open), Menu opens
--- the menu tabs instead of closing or reopening Prestige
-openButton.MouseButton1Click:Connect(function()
-	if pages.Prestige and pages.Prestige.Visible then
-		task.defer(function()
-			panel.Visible = true
-			showTab(lastMenuTab)
-		end)
-	end
-end)
+
 
 ------------------------------------------------------------------
 -- SHOP tab: base paints & materials. Opened from the market stalls.
@@ -359,66 +386,118 @@ end
 do
 local selectedFilter="All"
 local filters={}
-local function choose(slot,filter)
+local groups={
+	{"Walls","WallColor","WallMaterial","TrimColor","TowerStyle"},
+	{"Floors","FloorMaterial","CarpetColor","StairStyle","PathStyle"},
+	{"Lights","LanternColor","LampStyle"},
+}
+local sections,groupOf,slotNames={},{},{}
+local function navButton(parent,name,text)
+	local b=Instance.new("TextButton")
+	b.Name=name
+	b.Text=text
+	b.Size=UDim2.new(1,-6,0,42)
+	b.Font=Enum.Font.GothamBold
+	b.BorderSizePixel=0
+	M.fit(b,16)
+	corner(b,9)
+	b.Parent=parent
+	return b
+end
+local heading=M.text(shopPage,"",0,0,0,0,19,GOLD)
+heading.Name="CategoryTitle"
+local filter=navButton(shopPage,"Filter","Filter")
+filter.AnchorPoint=Vector2.new(1,0)
+filter.Position=UDim2.new(1,-12,0,59)
+filter.Size=UDim2.fromOffset(114,40)
+filter.BackgroundColor3=Color3.fromHex("544569")
+filter.TextColor3=M.white
+local options=Instance.new("ScrollingFrame")
+options.Name="FilterOptions"
+options.AnchorPoint=Vector2.new(1,0)
+options.Position=UDim2.new(1,-12,0,103)
+options.Visible=false
+options.ZIndex=6
+options.BackgroundColor3=DARK
+options.BorderSizePixel=0
+options.ScrollBarThickness=4
+options.CanvasSize=UDim2.fromOffset(0,232)
+options.Parent=shopPage
+corner(options,10)
+local function choose(slot,key)
+	options.Visible=false
 	currentSlot=slot
-	selectedFilter=filter
+	selectedFilter=key
 	grid.CanvasPosition=Vector2.zero
 	status.Text=""
 	renderGrid()
 end
-local choices={"All","Cash","Gems","Owned","Unlocked"}
-local bar=Instance.new("Frame")
-bar.Name="ShopFilters"
-bar.BackgroundTransparency=1
-bar.Position=UDim2.fromOffset(170,60)
-bar.Size=UDim2.new(1,-176,0,36)
-bar.Parent=shopPage
-for i,key in ipairs(choices) do
-	local b=Instance.new("TextButton")
-	b.Name=key.."Filter"
-	b.Text=key
-	b.Position=UDim2.fromScale((i-1)/#choices,0)
-	b.Size=UDim2.new(1/#choices,-6,1,0)
-	b.Font=Enum.Font.GothamBold
-	b.BorderSizePixel=0
-	M.fit(b,15)
-	corner(b,9)
-	b.Parent=bar
+filter.Activated:Connect(function() options.Visible=not options.Visible end)
+shopPage:GetPropertyChangedSignal("Visible"):Connect(function() options.Visible=false end)
+panel:GetPropertyChangedSignal("Visible"):Connect(function() options.Visible=false end)
+for i,key in ipairs({"All","Cash","Gems","Owned","Unlocked"}) do
+	local b=navButton(options,key.."Filter",key)
+	b.ZIndex=7
+	b.Size=UDim2.new(1,-14,0,41)
+	b.Position=UDim2.fromOffset(5,5+(i-1)*45)
 	filters[key]=b
 	b.Activated:Connect(function() choose(currentSlot,key) end)
 end
-local empty=Instance.new("TextButton")
-empty.Name="ClearFilter"
-empty.Text="No matches. Show all"
-empty.Position=UDim2.fromOffset(180,116)
-empty.Size=UDim2.new(1,-202,0,44)
+local empty=navButton(shopPage,"ClearFilter","No matches. Show all")
 empty.BackgroundColor3=Color3.fromHex("383047")
 empty.TextColor3=GOLD
-empty.Font=Enum.Font.GothamBold
 empty.Visible=false
-M.fit(empty,16)
-corner(empty,8)
-empty.Parent=shopPage
 empty.Activated:Connect(function() choose(currentSlot,"All") end)
-for i, slot in ipairs(shopCatalog.Slots) do
-	local button = Instance.new("TextButton")
-	button.Name=slot.Id
-	button.Size = UDim2.new(1, -6, 0, 40)
-	button.LayoutOrder = i
-	button.BackgroundColor3 = Color3.fromRGB(45, 42, 55)
-	button.Text = slot.Name
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.Font = Enum.Font.GothamBold
-	M.fit(button,16)
-	button.Parent = categoryList
-	corner(button, 8)
-	categoryButtons[slot.Id] = button
-	button.Activated:Connect(function()
-		choose(slot.Id,selectedFilter)
+categoryList.Name="DecorCategories"
+grid.Name="DecorItems"
+for i,group in ipairs(groups) do
+	local name=group[1]
+	local b=navButton(categoryList,name,name)
+	b.LayoutOrder=i*10
+	sections[name]=b
+	M.menuButton(b,name,true)
+	for j=2,#group do groupOf[group[j]]={name=name,order=i*10+j} end
+	b.Activated:Connect(function()
+		if groupOf[currentSlot].name~=name then choose(group[2],selectedFilter) end
+		categoryList.CanvasPosition=Vector2.new(0,(i-1)*47)
 	end)
 end
-
+for _,slot in ipairs(shopCatalog.Slots) do
+	local b=navButton(categoryList,slot.Id,slot.Name)
+	b.LayoutOrder=groupOf[slot.Id].order
+	categoryButtons[slot.Id]=b
+	slotNames[slot.Id]=slot.Name
+	b.Activated:Connect(function() choose(slot.Id,selectedFilter) end)
+end
+function menu.layoutDecor()
+	local w=panel.AbsoluteSize.X
+	local rail=math.clamp(math.floor(w*.24),100,150)
+	local left=rail+18
+	local columns=math.clamp(math.floor((w-left-30)/145),1,5)
+	categoryList.Size=UDim2.new(0,rail,1,-105)
+	grid.Position=UDim2.fromOffset(left,105)
+	grid.Size=UDim2.new(1,-left-10,1,-148)
+	-- Keep the purchase button on screen in short landscape viewports.
+	local height=math.clamp(panel.AbsoluteSize.Y-161,146,188)
+	gridLayout.CellSize=UDim2.new(1/columns,-10,0,height)
+	empty.Position=UDim2.fromOffset(left+6,115)
+	empty.Size=UDim2.new(1,-left-22,0,44)
+	options.Size=UDim2.fromOffset(140,math.clamp(panel.AbsoluteSize.Y-114,65,232))
+	heading.Position=UDim2.fromOffset(left,59)
+	heading.Size=UDim2.new(1,-left-132,0,40)
+	heading.Visible=w>=400
+	filter.Size=UDim2.fromOffset(w>=400 and 114 or w-left-12,40)
+end
+panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(menu.layoutDecor)
 renderGrid = function()
+	local section=groupOf[currentSlot].name
+	for name,b in pairs(sections) do
+		local active=name==section
+		M.select(b,active,true)
+		b.Title.Text=name..(active and "  −" or "  +")
+	end
+	heading.Text=slotNames[currentSlot]
+	filter.Text="Filter · "..selectedFilter
 	for key,b in pairs(filters) do
 		local active=key==selectedFilter
 		b.BackgroundColor3=active and GOLD or Color3.fromHex("342F42")
@@ -426,9 +505,10 @@ renderGrid = function()
 	end
 	empty.Visible=true
 	for slotId, button in pairs(categoryButtons) do
+		button.Visible=groupOf[slotId].name==section
 		local on = slotId == currentSlot
-		button.BackgroundColor3 = on and GOLD or Color3.fromRGB(45, 42, 55)
-		button.TextColor3 = on and DARK or Color3.new(1, 1, 1)
+		button.BackgroundColor3 = on and Color3.fromHex("915020") or Color3.fromHex("342C48")
+		button.TextColor3 = on and Color3.fromHex("FFF391") or M.white
 	end
 	for _, child in ipairs(grid:GetChildren()) do
 		if child:IsA("GuiObject") then
@@ -457,6 +537,7 @@ renderGrid = function()
 			card.BackgroundColor3 = Color3.fromRGB(28, 26, 34)
 			card.Parent = grid
 			corner(card, 10)
+			if item.Event or item.RewardOnly or item.Collector or (item.Prestige or 0)>=5 then M.shine(card) end
 			if equipped then
 				stroke(card, GOLD, 2)
 			elseif item.Event then
@@ -465,7 +546,7 @@ renderGrid = function()
 
 			local swatch = Instance.new("TextLabel")
 			swatch.Position = UDim2.fromOffset(8, 8)
-			swatch.Size = UDim2.new(1, -16, 0, 70)
+			swatch.Size = UDim2.new(1, -16, 1, -118)
 			swatch.BackgroundColor3 = item.Color and Color3.fromHex(item.Color) or Color3.fromRGB(120, 120, 125)
 			M.card(card,equipped and GOLD or item.Event and eventColor or swatch.BackgroundColor3)
 			swatch.Text = ""
@@ -528,7 +609,7 @@ renderGrid = function()
 			end
 
 			local name = Instance.new("TextLabel")
-			name.Position = UDim2.fromOffset(8, 82)
+			name.Position = UDim2.new(0,8,1,-106)
 			name.Size = UDim2.new(1, -16, 0, 24)
 			name.BackgroundTransparency = 1
 			name.Text = item.Name
@@ -541,7 +622,7 @@ renderGrid = function()
 			nameLimit.Parent = name
 
 			local price = Instance.new("TextLabel")
-			price.Position = UDim2.fromOffset(8, 106)
+			price.Position = UDim2.new(0,8,1,-82)
 			price.Size = UDim2.new(1, -16, 0, 20)
 			price.BackgroundTransparency = 1
 			price.Text = owned and "Owned" or (prestigeLocked and ("Unlocks at Prestige " .. item.Prestige))
@@ -554,9 +635,9 @@ renderGrid = function()
 			price.Parent = card
 
 			local action = Instance.new("TextButton")
-			action.Position = UDim2.fromOffset(8, 132)
+			action.Position = UDim2.new(0,8,1,-56)
 			action.Size = UDim2.new(1, -16, 0, 48)
-			action.Font = Enum.Font.GothamBlack
+			action.Font = Enum.Font.FredokaOne
 			action.TextSize = 16
 			M.fit(action,16)
 			action.TextColor3 = Color3.new(1, 1, 1)
@@ -588,6 +669,17 @@ renderGrid = function()
 end
 
 end
+local function openDecor(counter)
+	status.Text=""
+	showTab("Shop")
+	panel.Visible=true
+	if counter then require(ReplicatedStorage:WaitForChild("MarketRange"))(panel,counter,shopPage) end
+	refreshShopState()
+	renderGrid()
+end
+shopButton.Activated:Connect(function()
+	if menu.last.Shop=="Shop" then openDecor() else showTab("Store") panel.Visible=true end
+end)
 tabButtons["Shop"].MouseButton1Click:Connect(function()
 	refreshShopState()
 	renderGrid()
@@ -1157,12 +1249,7 @@ shopEvent.OnClientEvent:Connect(function(kind, extra, counter)
 		showCodesPopup()
 		require(ReplicatedStorage:WaitForChild("MarketRange"))(gui.CodesPopup, counter)
 	elseif kind == "Open" then
-		refreshShopState()
-		status.Text = ""
-		panel.Visible = true
-		showTab("Shop")
-		require(ReplicatedStorage:WaitForChild("MarketRange"))(panel, counter, shopPage)
-		renderGrid()
+		openDecor(counter)
 	elseif kind == "StarterPick" then
 		showStarterPicker()
 	end
@@ -1177,11 +1264,22 @@ do
 	local storeCatalog = HttpService:JSONDecode(ReplicatedStorage:WaitForChild("StoreCatalog").Value)
 	local storePage = makePage("Store", 4)
 	local originalOrder = gui.DisplayOrder
+	local starterGui=game:GetService("StarterGui")
+	local restoreList=false
 	local function layerStore()
 		local active = panel.Visible
+		-- An expanded Roblox player list intercepts clicks over the close button.
+		if active and starterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) then
+			starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
+			restoreList=true
+		elseif not active and restoreList then
+			starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,true)
+			restoreList=false
+		end
 		gui.DisplayOrder = active and math.max(10, originalOrder) or originalOrder
 		gui.PrestigeButton.Visible = not active
 		openButton.Visible = not active
+		shopButton.Visible = not active
 	end
 	storePage:GetPropertyChangedSignal("Visible"):Connect(layerStore)
 	indexPage:GetPropertyChangedSignal("Visible"):Connect(layerStore)
@@ -1692,7 +1790,12 @@ do
 	end
 
 	-- TABS ----------------------------------------------------------------
-	local tabRow = Instance.new("Frame")
+	local tabRow = Instance.new("ScrollingFrame")
+	tabRow.ScrollingDirection=Enum.ScrollingDirection.X
+	tabRow.AutomaticCanvasSize=Enum.AutomaticSize.X
+	tabRow.CanvasSize=UDim2.new()
+	tabRow.ScrollBarThickness=2
+	tabRow.BorderSizePixel=0
 	tabRow.Name = "StoreNavigation"
 	tabRow.Position = UDim2.fromOffset(15, 60)
 	tabRow.BackgroundTransparency = 1
@@ -2029,8 +2132,7 @@ do
 		end
 		if last > 0 and y >= last - 2 then active = #sections end
 		for i, b in ipairs(nav) do
-			b.BackgroundColor3 = i == active and GOLD or TAB_OFF
-			b.TextColor3 = i == active and DARK or Color3.new(1,1,1)
+			M.select(b,i==active,true)
 		end
 	end
 	for i, section in ipairs(sections) do
@@ -2059,6 +2161,7 @@ do
 		b.Name = "Tab" .. name
 		b.LayoutOrder = i
 		b.Size = UDim2.new(1/#sections, -7, 0, 38)
+		Instance.new("UISizeConstraint",b).MinSize=Vector2.new(96,38)
 		b.Text = name
 		b.Font = Enum.Font.GothamBlack
 		b.TextScaled = true
@@ -2066,11 +2169,13 @@ do
 		limit.MaxTextSize = 17
 		limit.Parent = b
 		b.Parent = tabRow
-		corner(b, 8)
+		M.menuButton(b,name,true)
 		nav[i] = b
 		b.Activated:Connect(function()
 			local last = math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y)
-			list.CanvasPosition = Vector2.new(0, math.clamp(offset(section), 0, last))
+			local y=offset(section)
+			if fill and list.AbsoluteWindowSize.Y<230 then y+=section.anchor.AbsoluteSize.Y+8 end
+			list.CanvasPosition = Vector2.new(0, math.clamp(y, 0, last))
 			highlight()
 		end)
 	end
@@ -2339,9 +2444,6 @@ do
 			end
 		end
 	end)
-	tabButtons["Gem Index"].MouseButton1Click:Connect(function()
-		task.spawn(build)
-	end)
 end
 
 ------------------------------------------------------------------
@@ -2504,6 +2606,7 @@ do
 			name.TextStrokeTransparency = 0.3
 			name.Parent = card
 			M.card(card,equipped and GOLD or t.Color and Color3.fromHex(t.Color) or Color3.fromHex("9E6CDE"))
+			if t.Id=="Secret" or t.Id=="RareHunter" or t.Id=="ChristmasMiracle" then M.shine(card) end
 			if t.Id=="Secret" then
 				name.TextStrokeColor3=Color3.fromHex("D7C2FF") name.TextStrokeTransparency=.1
 			end
@@ -2867,6 +2970,7 @@ do
 			card.BackgroundColor3 = Color3.fromRGB(35, 32, 42)
 			card.Parent = grid
 			M.card(card,Color3.fromHex(g.Color))
+			if (ranks[g.Secret or g.Tier] or 0)>=3 then M.shine(card) end
 			local swatch = Instance.new("Frame")
 			swatch.Position = UDim2.fromOffset(10, 10)
 			swatch.Size = UDim2.fromOffset(18, 18)
@@ -3480,6 +3584,7 @@ end
 -- Small screens (phones): shrink the menu and popups to fit
 ------------------------------------------------------------------
 do
+	M.animateMenu(panel)
 	local camera = workspace.CurrentCamera
 	local scales = {}
 	local function currentScale()
@@ -3501,7 +3606,7 @@ do
 	-- Fixed-size page contents can scale separately from the shared touch targets.
 	local innerScales={}
 	for name,page in pairs(pages) do
-		if name~="Store" and name~="Stats" then
+		if name~="Store" and name~="Stats" and name~="Shop" then
 			innerScales[name]=Instance.new("UIScale",page)
 		end
 	end
@@ -3511,17 +3616,14 @@ do
 		local compact=view.X<1000 or view.Y<620
 		local scale=panel:FindFirstChildOfClass("UIScale")
 		if not scale then return end
-		local factor=compact and math.clamp(view.X/420,.8,1) or currentScale()
 		for name,inner in pairs(innerScales) do
-			local ratio=math.min(1,currentScale()/factor)
-			if compact and (name=="Gem Index" or name=="Shop") then
-				local minimum=name=="Shop" and 520 or 590
-				ratio=math.min(1,(view.X-22)/(minimum*factor))
+			local ratio=math.min(1,currentScale())
+			if name=="Settings" then ratio=math.min(1,(view.X-22)/480)
+			elseif name=="Titles" or name=="Backpack" or name=="Quests" or name=="Achievements" then
+				ratio=math.min(1,(view.X-22)/760,math.max(.78,view.Y/540))
 			end
-			if name=="Shop" then
-				local logicalWidth=compact and math.min(1250,(view.X-22)/factor)/ratio or view.X*.92
-				local columns=math.clamp(math.floor((logicalWidth-202)/140),2,5)
-				gridLayout.CellSize=UDim2.new(1/columns,-10,0,188)
+			if compact and name=="Gem Index" then
+				ratio=math.min(1,(view.X-22)/590)
 			end
 			inner.Scale=ratio
 			local inset=math.ceil(58*(1-ratio))
@@ -3530,20 +3632,16 @@ do
 			page.Size=UDim2.new(1/ratio,0,1/ratio,-inset/ratio)
 		end
 		if compact then
-			scale.Scale=factor
-			local w=math.min(1250,(view.X-22)/factor)
-			local h=(view.Y-16)/factor
+			scale.Scale=1
+			local w=math.min(1250,view.X-22)
+			local h=view.Y-16
 			panel.Size=UDim2.fromOffset(w,h)
-			local width=math.max(100,math.floor((w-70)/9)-8)
-			for _,tab in pairs(tabButtons) do tab.Size=UDim2.fromOffset(width,40) end
-			tabBar.CanvasSize=UDim2.fromOffset(9*(width+8)-8,0)
 		else
-			scale.Scale=currentScale()
-			panel.Size=UDim2.fromScale(.92,.82)
-			tabBar.CanvasSize=UDim2.new()
-			tabBar.CanvasPosition=Vector2.zero
-			for _,tab in pairs(tabButtons) do tab.Size=UDim2.new(1/9,-8,0,40) end
+			scale.Scale=1
+			panel.Size=UDim2.fromOffset(math.min(1250,view.X*.94),math.min(680,view.Y*.90))
 		end
+		menu.resizeTabs()
+		menu.layoutDecor()
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitMenu)
 	fitMenu()
