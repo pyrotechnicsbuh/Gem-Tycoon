@@ -11,7 +11,6 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
-local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
@@ -51,12 +50,7 @@ local function tween(o, seconds, goal, style, direction)
 	t:Play()
 	return t
 end
-local function sound(file, speed, volume)
-	local s = make("Sound", { SoundId = "rbxasset://sounds/" .. file, PlaybackSpeed = speed or 1, Volume = volume or 0.5 }, SoundService)
-	s:Play()
-	Debris:AddItem(s, 3)
-end
-local PING = "electronicpingshort.wav"
+local sound = require(ReplicatedStorage:WaitForChild("GameSounds")).play
 -- a short buzz on phones and controllers that support it
 local function buzz(kind)
 	pcall(function()
@@ -190,7 +184,7 @@ ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
 	task.spawn(function()
 		local start = os.clock()
 		while holding == prompt and os.clock() - start < prompt.HoldDuration do
-			sound("clickfast.wav", 1 + (os.clock() - start) / prompt.HoldDuration, 0.3)
+			sound("Tick", 1 + 0.6 * (os.clock() - start) / prompt.HoldDuration, 0.3)
 			task.wait(0.07)
 		end
 	end)
@@ -211,9 +205,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local stats = player:FindFirstChild("Stats")
 		local cash = stats and stats:FindFirstChild("Cash")
 		if carrying or not myPlot() or (part:GetAttribute("PickupPrice") or 0) > (cash and cash.Value or 0) then return end
-		sound("swoosh.wav", 1.25, 0.6)
-		sound("snap.wav", 1.1, 0.5)
-		sound(PING, 1.5, 0.35)
+		sound("Grab", 1, 0.8)
 		burst(part.Position, GOLD, 16, 16)
 		shockwave(part.Position - Vector3.new(0, part.Size.Y / 2 - 0.1, 0), GOLD, 11)
 		punch(6)
@@ -221,15 +213,14 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		if rookie then shout("GOT IT!", GOLD) end
 	elseif kind == "Place" and carrying then
 		placedAt = os.clock()
-		sound("Kerplunk.wav", 0.75, 0.6)
-		sound("collide.wav", 0.8, 0.5)
+		sound("Place", 1, 0.9)
 		burst(part.Position + Vector3.new(0, part.Size.Y / 2 + 0.4, 0), Color3.fromRGB(214, 190, 150), 20, 15)
 		shockwave(part.Position + Vector3.new(0, part.Size.Y / 2 + 0.1, 0), WHITE, 13)
 		punch(5)
 		buzz("GameplayCollision")
 		if rookie then shout("SLAM!", WHITE) end
 	elseif kind == "Open" and not carrying then
-		sound("unsheath.wav", 1.2, 0.5)
+		sound("Tick", 0.8, 0.6)
 		buzz("UIClick")
 	end
 end)
@@ -273,7 +264,7 @@ RunService.Heartbeat:Connect(function()
 			local second = math.ceil(left)
 			if second ~= b.Count and second <= 3 then
 				b.Count = second
-				sound("switch.wav", 1 + force * 0.8, 0.45)
+				sound("Tick", 1 + force * 0.5, 0.6)
 				if rookie then floatText(b.Home.Position + Vector3.new(0, -0.6, 0), tostring(second), GOLD, 0.9) end
 			end
 			if not calm() then
@@ -285,8 +276,7 @@ RunService.Heartbeat:Connect(function()
 			if not b.Ready then
 				b.Ready = now
 				if b.Count then -- it finished while you were here
-					sound(PING, 1.26, 0.6)
-					task.delay(0.09, sound, PING, 1.9, 0.6)
+					sound("Ready", 1, 0.55)
 					burst(b.Home.Position, GOLD, 14, 14)
 					buzz("UINotification")
 					if rookie then floatText(b.Home.Position + Vector3.new(0, -0.4, 0), "OPEN ME!", GREEN, 1.6) end
@@ -336,7 +326,7 @@ local function landGem(display)
 			local a, b = make("Attachment", { Position = Vector3.new(0, 0.5, 0) }, orb), make("Attachment", { Position = Vector3.new(0, -0.5, 0) }, orb)
 			make("Trail", { Attachment0 = a, Attachment1 = b, Color = ColorSequence.new(color, WHITE), LightEmission = 1, Lifetime = 0.35,
 				Transparency = NumberSequence.new(0.1, 1) }, orb)
-			sound("swoosh.wav", 0.95, 0.6)
+			sound("Grab", 0.85, 0.5)
 			local start, seconds = os.clock(), 0.55
 			while os.clock() - start < seconds do
 				local k = (os.clock() - start) / seconds
@@ -345,8 +335,7 @@ local function landGem(display)
 			end
 			orb.Transparency = 1
 			Debris:AddItem(orb, 0.5)
-			sound("snap.wav", 0.9, 0.6)
-			for i, step in ipairs({ 1, 1.26, 1.5 }) do task.delay((i - 1) * 0.07, sound, PING, step, 0.45) end
+			sound("Gem", 1, 0.6)
 			burst(to, color, 24, 18)
 			shockwave(to - Vector3.new(0, 2, 0), color:Lerp(WHITE, 0.3), 12)
 			punch(4)
@@ -375,7 +364,7 @@ local function payday(amount)
 	buzz("UINotification")
 	punch(first and 8 or 3, 0.5)
 	if first then
-		sound("victory.wav", 1, 0.6)
+		sound("Payday", 1, 0.7)
 		burst(pad.Position + Vector3.new(0, 3, 0), GOLD, 50, 26)
 		shout("FIRST PAYDAY!", GOLD, "+$" .. short(amount))
 	end
@@ -403,7 +392,7 @@ local function payday(amount)
 			tween(coin, 0.38, { Position = UDim2.fromOffset(to.X - shift.X, to.Y - shift.Y), Size = UDim2.fromOffset(13, 13) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			task.wait(0.38)
 			coin:Destroy()
-			sound(PING, 1.2 + i / coins * 0.9, 0.28)
+			sound("Coin", 0.9 + i / coins * 0.45, 0.32)
 			if wallet.Parent then
 				wallet.Rotation = i % 2 == 0 and 4 or -4
 				tween(wallet, 0.15, { Rotation = 0 })

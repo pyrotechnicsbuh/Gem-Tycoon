@@ -25,8 +25,6 @@ local DARK = Color3.fromRGB(22, 20, 28)
 local INK = Color3.fromRGB(12, 9, 20)
 local GOLD = Color3.fromRGB(255, 205, 70)
 local WHITE = Color3.new(1, 1, 1)
-local PING = "rbxasset://sounds/electronicpingshort.wav"
-local CLICK = "rbxasset://sounds/button.wav"
 
 -- Level 3 and up gets the full-screen reveal. Hold = seconds the finished picture stays up.
 local SHOWS = {
@@ -75,20 +73,13 @@ local function label(props, parent)
 	props.TextColor3 = props.TextColor3 or WHITE
 	return make("TextLabel", props, parent)
 end
-local function sound(id, speed, volume)
-	Debris:AddItem((function()
-		local s = make("Sound", { SoundId = id, PlaybackSpeed = speed or 1, Volume = volume or 0.5 }, gui)
-		s:Play()
-		return s
-	end)(), 5)
-end
+local sound = require(ReplicatedStorage:WaitForChild("GameSounds")).play
 -- A little rising tune: more notes for rarer gems
 local function fanfare(notes)
 	task.spawn(function()
 		for i = 1, notes do
 			local step = ({ 1, 1.26, 1.5, 2, 2.52, 3 })[i]
-			sound(PING, step, 0.7)
-			if i > 3 then sound(PING, step / 2, 0.45) end
+			sound("Note", step, 0.55)
 			task.wait(0.09)
 		end
 	end)
@@ -329,7 +320,7 @@ local function cinematic(data, show, onReveal)
 		local start = os.clock()
 		while not skipped and screen.Parent and os.clock() - start < build do
 			local k = (os.clock() - start) / build
-			sound(PING, 0.35 + k * 0.5, 0.35 + k * 0.4)
+			sound("Beat", 0.9 + k * 0.35, 0.5 + k * 0.4)
 			shake(0.15 + k * 0.5, 0.18)
 			ring(stage, color, size * (1 + k), 0.5, 4)
 			-- secrets decode their title out of random signs
@@ -360,7 +351,7 @@ local function cinematic(data, show, onReveal)
 	tween(gem.View, 0.5, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Back)
 	punch(show.Level + 6, 0.9)
 	shake(1 + show.Level * 0.12, 0.55)
-	fanfare(math.min(6, show.Level))
+	sound("Reveal", show.Level >= 5 and 1 or 1.12, 0.8)
 	for i = 1, show.Level >= 6 and 3 or 2 do
 		task.delay((i - 1) * 0.13, ring, stage, i == 1 and WHITE or color, size * (1.8 + i * 0.5), 0.8, 9)
 	end
@@ -388,7 +379,7 @@ local function cinematic(data, show, onReveal)
 				if skipped or not screen.Parent then return end
 				confetti(stage, k == 1 and GOLD or color, 34, size * 1.3)
 				ring(stage, color, size * 3, 0.9, 7)
-				sound(PING, 1.5 + k * 0.5, 0.6)
+				sound("Gem", 1 + k * 0.2, 0.6)
 			end)
 		end
 	end
@@ -518,7 +509,7 @@ local function play(data, finished)
 		local index = math.floor((center - strip.Position.X.Offset) / TILE)
 		if index ~= last then
 			last = index
-			sound(CLICK, 0.9 + index / TARGET * 0.5, 0.22)
+			sound("Reel", 0.9 + index / TARGET * 0.4, 0.5)
 			for _, m in ipairs(markers) do
 				m.Size = UDim2.fromOffset(23, 23)
 				tween(m, 0.12, { Size = UDim2.fromOffset(16, 16) })
@@ -531,7 +522,7 @@ local function play(data, finished)
 		-- the reel stopped on ???
 		outline.Color = show.Color
 		title.Text, title.TextColor3 = "WAIT... WHAT?!", show.Color
-		sound(PING, 0.4, 1)
+		sound("Beat", 0.7, 1)
 		tween(scale, 0.12, { Scale = fit * 1.08 })
 		task.wait(0.14)
 		tween(scale, 0.3, { Scale = fit }, Enum.EasingStyle.Bounce)
@@ -543,7 +534,7 @@ local function play(data, finished)
 
 	if first then
 		local shine = show.Color or Color3.fromHex(data.Color):Lerp(GOLD, 0.6)
-		sound(PING, 1.5, 0.7)
+		sound("Ready", 1, 0.6)
 		task.wait(0.35)
 		popup.Visible = false
 		cinematic(data, { Level = 4, Color = shine, Title = "YOUR FIRST GEM!", Build = 1, Hold = 2.2 }, finished)
@@ -601,7 +592,7 @@ local function secretSky(info)
 		end)
 	end
 	if info.UserId ~= player.UserId then
-		sound(PING, 0.5, 0.6)
+		sound("Gem", 0.8, 0.6)
 		require(script.Parent:WaitForChild("MenuStyle")).notice((info.Finder or "Someone") .. " found " .. (info.Kind == "Ultra" and "an " or "a ") .. show.Title .. "!", show.Color, 5, "SecretFound")
 	end
 end
