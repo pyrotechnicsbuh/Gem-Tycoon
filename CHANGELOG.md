@@ -8,6 +8,7 @@
 - Split the HUD into gold SHOP and purple MY STUFF menus. Base Decor now has Walls, Floors and Lights with one filter dropdown. The shared style adds hand-built tab icons, press feedback, a short opening bounce and slow highlights on rare items.
 
 - Raised normal, crate and theft movement speeds to 20, 16 and 14. The first wall picker now shows four colors while Sand and Charcoal remain free.
+- Gem pickups on the ground now use a faceted cut-gem model.
 - Added ten ground cash pickups and two Gem pickups. A claimed slot refills after 20 seconds. Ground Gems are limited to 50 per UTC day.
 - Moved the first workbench beside the entrance and upgrade pads toward the back. Saved bench slots stay the same.
 

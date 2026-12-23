@@ -108,7 +108,8 @@ function B:crystal(cf, w, len, tip, color, mat, props)
 end
 
 -- Faceted cut gem: flat table on top, sloped crown, pointed bottom. cf = the widest line (girdle)
-function B:cut(cf, w, crownH, pavH, color, mat, props)
+-- low = colour of the pointed bottom (optional, same as the top by default)
+function B:cut(cf, w, crownH, pavH, color, mat, props, low)
 	local t = w * 0.55
 	local e = (w - t) / 2
 	self:part("Block", V(t, crownH, t), cf * CF(0, crownH / 2, 0), color, mat, props)
@@ -118,7 +119,7 @@ function B:cut(cf, w, crownH, pavH, color, mat, props)
 	for _, q in ipairs(QUADS) do
 		self:part("Corner", V(e, crownH, e), cf * CF(q[1] * (t + e) / 2, crownH / 2, q[2] * (t + e) / 2) * ANG(0, DEG(q[3]), 0), color, mat, props)
 	end
-	self:pyramid(cf * ANG(math.pi, 0, 0), w, pavH, color, mat, props)
+	self:pyramid(cf * ANG(math.pi, 0, 0), w, pavH, low or color, mat, props)
 end
 
 -- Lumpy rock: one main block plus a few smaller blocks. Returns the main block's frame and size (for specks)
@@ -290,6 +291,13 @@ MODELS.NorthStar=function(b,c)
 	b:star(ANG(0,0,DEG(45)),4,.34,.175,.1,WHITE,M.Neon)
 	b:star(CF(0,0,-.06),4,.57,.2,.12,c,M.Metal)
 	b:part("Ball",V(.25,.25,.25),CF(0,0,-.15),WHITE,M.Neon)
+end
+
+-- Small gem lying around the map. Two square cuts, turned 45 degrees, read as one round gem.
+MODELS.GroundGem = function(b, c)
+	local shine = { Reflectance = 0.08 }
+	b:cut(CF(0, 0.14, 0), 0.8, 0.25, 0.62, c:Lerp(WHITE, 0.45), M.Glass, shine, c)
+	b:cut(CF(0, 0.14, 0) * ANG(0, DEG(45), 0), 0.8, 0.24, 0.62, c, M.Glass, shine, rgb(28, 160, 255))
 end
 
 -- COMMON CRATE ------------------------------------------------------

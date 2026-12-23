@@ -5879,9 +5879,8 @@ do
 				CanCollide=false,CanTouch=false,CanQuery=false,Parent=box})
 		end
 		if gem then
-			local cf=CFrame.new(pos)*CFrame.Angles(0,.65,0)*CFrame.Angles(.615,0,math.pi/4)
-			piece(Vector3.one*1.48,cf,color,Enum.Material.Glass)
-			piece(Vector3.one*1.15,cf,Color3.fromRGB(28,179,255),Enum.Material.Neon)
+			local token=piece(Vector3.one*2.3,CFrame.new(pos),color,Enum.Material.Glass)
+			if token then require(script.Parent.GemModels).Apply(token,"GroundGem",1) end
 		else
 			for i=0,2 do
 				local cf=CFrame.new(pos+Vector3.new(i==1 and .18 or 0,i*.32-.6,0))*CFrame.Angles(0,0,math.pi/2)
