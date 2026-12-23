@@ -11,7 +11,7 @@
 - Christmas Presents now open in 2 minutes instead of 4.
 - Gem pickups on the ground now use a faceted cut-gem model.
 - Added ten ground cash pickups and two Gem pickups. A claimed slot refills after 20 seconds. Ground Gems are limited to 50 per UTC day.
-- Moved the first workbench beside the entrance and upgrade pads toward the back. Saved bench slots stay the same.
+- Moved all three ground-floor workbenches into one row inside the entrance and centered the upgrade pads at the back. Saved bench slots stay the same.
 
 - Added a one-time group invitation after the first gem placement and tutorial completion. Joining through RewardsUI automatically claims 50 Gems and a Rare Crate once membership is confirmed.
 - Restored all-time Top Earners and Top Playtime rankings, including progress earned after the reset. Top Donators is unchanged.

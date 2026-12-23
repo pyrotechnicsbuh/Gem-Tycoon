@@ -29,13 +29,14 @@ local prompt=makePrompt
  for _,s in ipairs(standSpots) do
   assert(math.abs(s[1]-v.X)>6.8 or math.abs(s[2]-v.Z)>4.8)
  end
- if i==1 then assert(math.abs(v.X+11)<.01 and math.abs(v.Z+22)<.01) end
+ local x=({[1]=-12,[2]=-23,[5]=-34})[i]
+ if x then assert(math.abs(v.X-x)<.01 and math.abs(v.Z+26)<.01) end
  plot.Benches[i]={Rarity=1,EndsAt=500+i,Duration=20+i,RewardPaid=i%2==1}
 end
 local GREEN=Color3.new()
 local WORKBENCH2_PRICE,FAST_UNBOX_BONUS,FAST_UNBOX_PLUS_BONUS,FAST_UNBOX_PRICE=1,.1,.1,1
 local function formatNumber(v) return tostring(v) end
-]=]..part("-- Upgrade rows at the back left","-- Robux versions of the same")
+]=]..part("-- Upgrade rows centred","-- Robux versions of the same")
 ..[=[
 for _,pad in ipairs({plot.StandButton,plot.BenchButton,plot.FastButton}) do
  local v=base:PointToObjectSpace(pad.Position)
