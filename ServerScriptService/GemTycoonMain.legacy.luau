@@ -163,7 +163,7 @@ local RARITIES = {
 	{ Name = "Divine", Color = Color3.fromRGB(255, 230, 150), Weight = 0, UnboxTime = 3600, GemReward = 30000, Price = 5000000000, Glow = true },
 	{ Name="Collector’s Cache", Color=Color3.fromHex("B280FF"), Weight=0, UnboxTime=600, GemReward=2500, Merchant=true },
 	{ Name="Golden Collector’s Cache", Color=Color3.fromHex("FFCC54"), Weight=0, UnboxTime=600, GemReward=2500, Merchant=true, Golden=true },
-	{ Name="Christmas Present", FullName=true, Color=Color3.fromHex("FF5264"), Weight=0, UnboxTime=240, GemReward=75, Glow=true, Event="Christmas 2026" },
+	{ Name="Christmas Present", FullName=true, Color=Color3.fromHex("FF5264"), Weight=0, UnboxTime=120, GemReward=75, Glow=true, Event="Christmas 2026" },
 }
 local SECRET_COLOR = Color3.fromRGB(255, 255, 255)
 local MEGA_COLOR = Color3.fromRGB(255, 50, 50)
