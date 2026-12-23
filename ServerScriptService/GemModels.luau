@@ -108,8 +108,7 @@ function B:crystal(cf, w, len, tip, color, mat, props)
 end
 
 -- Faceted cut gem: flat table on top, sloped crown, pointed bottom. cf = the widest line (girdle)
--- low = colour of the pointed bottom (optional, same as the top by default)
-function B:cut(cf, w, crownH, pavH, color, mat, props, low)
+function B:cut(cf, w, crownH, pavH, color, mat, props)
 	local t = w * 0.55
 	local e = (w - t) / 2
 	self:part("Block", V(t, crownH, t), cf * CF(0, crownH / 2, 0), color, mat, props)
@@ -119,7 +118,22 @@ function B:cut(cf, w, crownH, pavH, color, mat, props, low)
 	for _, q in ipairs(QUADS) do
 		self:part("Corner", V(e, crownH, e), cf * CF(q[1] * (t + e) / 2, crownH / 2, q[2] * (t + e) / 2) * ANG(0, DEG(q[3]), 0), color, mat, props)
 	end
-	self:pyramid(cf * ANG(math.pi, 0, 0), w, pavH, low or color, mat, props)
+	self:pyramid(cf * ANG(math.pi, 0, 0), w, pavH, color, mat, props)
+end
+
+-- Flat triangle between three points, built from two thin wedges
+function B:tri(p1, p2, p3, color, mat, props)
+	local ab, ac, bc = p2 - p1, p3 - p1, p3 - p2
+	local d1, d2, d3 = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	-- the longest side goes between p2 and p3
+	if d1 > d2 and d1 > d3 then p1, p3 = p3, p1 elseif d2 > d3 and d2 > d1 then p1, p2 = p2, p1 end
+	ab, ac, bc = p2 - p1, p3 - p1, p3 - p2
+	local right = ac:Cross(ab).Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	self:part("Wedge", V(0.026, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((p1 + p2) / 2, right, up, back), color, mat, props)
+	self:part("Wedge", V(0.026, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((p1 + p3) / 2, -right, up, -back), color, mat, props)
 end
 
 -- Lumpy rock: one main block plus a few smaller blocks. Returns the main block's frame and size (for specks)
@@ -293,11 +307,24 @@ MODELS.NorthStar=function(b,c)
 	b:part("Ball",V(.25,.25,.25),CF(0,0,-.15),WHITE,M.Neon)
 end
 
--- Small gem lying around the map. Two square cuts, turned 45 degrees, read as one round gem.
+-- Small gem lying around the map: an eight-sided cut with a flat top and a sharp point.
 MODELS.GroundGem = function(b, c)
 	local shine = { Reflectance = 0.08 }
-	b:cut(CF(0, 0.14, 0), 0.8, 0.25, 0.62, c:Lerp(WHITE, 0.45), M.Glass, shine, c)
-	b:cut(CF(0, 0.14, 0) * ANG(0, DEG(45), 0), 0.8, 0.24, 0.62, c, M.Glass, shine, rgb(28, 160, 255))
+	local deep = rgb(28, 150, 255)
+	local function ring(i, r, y)
+		local a = i * math.pi / 4
+		return V(math.cos(a) * r, y, math.sin(a) * r)
+	end
+	for i = 0, 7 do
+		local even = i % 2 == 0
+		local t1, t2 = ring(i, 0.27, 0.38), ring(i + 1, 0.27, 0.38)
+		local g1, g2 = ring(i, 0.47, 0.14), ring(i + 1, 0.47, 0.14)
+		local side = c:Lerp(WHITE, even and 0.35 or 0.12)
+		b:tri(V(0, 0.38, 0), t1, t2, c:Lerp(WHITE, 0.6), M.Glass, shine)
+		b:tri(t1, g1, g2, side, M.Glass, shine)
+		b:tri(t1, g2, t2, side, M.Glass, shine)
+		b:tri(g1, g2, V(0, -0.48, 0), c:Lerp(deep, even and 0.55 or 1), M.Glass, shine)
+	end
 end
 
 -- COMMON CRATE ------------------------------------------------------
