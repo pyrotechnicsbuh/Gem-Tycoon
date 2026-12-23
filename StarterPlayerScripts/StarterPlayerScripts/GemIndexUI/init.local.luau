@@ -89,8 +89,8 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local openButton = Instance.new("TextButton")
 openButton.Name = "OpenGemIndex"
 openButton.AnchorPoint = Vector2.new(0, 0.5)
-openButton.Position = UDim2.new(0, 12, 0.5, 42)
-openButton.Size = UDim2.fromOffset(130, 43)
+openButton.Position = UDim2.new(0, 10, 0.5, 42)
+openButton.Size = UDim2.fromOffset(132, 43)
 openButton.BackgroundColor3 = DARK
 openButton.Text = "MY STUFF"
 openButton.TextColor3 = GOLD
@@ -101,10 +101,13 @@ corner(openButton, 12)
 stroke(openButton, GOLD, 2)
 local shopButton=openButton:Clone()
 shopButton.Name="OpenShop"
-shopButton.Position=UDim2.new(0,12,.5,-8)
+shopButton.Position=UDim2.new(0,10,.5,-8)
 shopButton.Text="SHOP"
 shopButton.Parent=gui
 M.menuButton(openButton,"Backpack")
+openButton.Title.TextScaled=false
+openButton.Title.TextWrapped=false
+openButton.Title.TextSize=17
 M.menuButton(shopButton,"Shop")
 M.select(openButton,true,false)
 M.select(shopButton,true,true)
@@ -258,8 +261,8 @@ do
 	local prestigeButton = Instance.new("TextButton")
 	prestigeButton.Name = "PrestigeButton"
 	prestigeButton.AnchorPoint = Vector2.new(0, 0.5)
-	prestigeButton.Position = UDim2.new(0, 12, 0.5, -56)
-	prestigeButton.Size = UDim2.fromOffset(130, 34)
+	prestigeButton.Position = UDim2.new(0, 10, 0.5, -56)
+	prestigeButton.Size = UDim2.fromOffset(132, 36)
 	prestigeButton.BackgroundColor3 = Color3.fromRGB(120, 60, 200)
 	prestigeButton.Text = "Prestige"
 	prestigeButton.TextColor3 = Color3.new(1, 1, 1)
@@ -268,7 +271,7 @@ do
 	prestigeButton.Parent = gui
 	corner(prestigeButton, 10)
 	stroke(prestigeButton, Color3.fromRGB(200, 160, 255), 2)
-	M.press(prestigeButton)
+	M.hudButton(prestigeButton,"Titles")
 	prestigeButton.MouseButton1Click:Connect(function()
 		if panel.Visible and pages.Prestige and pages.Prestige.Visible then
 			panel.Visible = false

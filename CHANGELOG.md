@@ -2,10 +2,14 @@
 
 ## Unreleased
 
+- Styled the Prestige, Music, Friends in, Auto Open, Admin, Rewards and More buttons to match SHOP and MY STUFF, with icons and live ON/OFF or reward-count badges.
+- Moved uncollected cash from the HUD to a label above the owner's COLLECT CASH pad. It hides at $0.
+
 - Split the HUD into gold SHOP and purple MY STUFF menus. Base Decor now has Walls, Floors and Lights with one filter dropdown. The shared style adds hand-built tab icons, press feedback, a short opening bounce and slow highlights on rare items.
 
 - Raised normal, crate and theft movement speeds to 20, 16 and 14. The first wall picker now shows four colors while Sand and Charcoal remain free.
-- Added uncollected cash below the wallet, ten ground cash pickups and two Gem pickups. A claimed slot refills after 20 seconds. Ground Gems are limited to 50 per UTC day.
+- Gem pickups on the ground now use a faceted cut-gem model.
+- Added ten ground cash pickups and two Gem pickups. A claimed slot refills after 20 seconds. Ground Gems are limited to 50 per UTC day.
 - Moved the first workbench beside the entrance and upgrade pads toward the back. Saved bench slots stay the same.
 
 - Added a one-time group invitation after the first gem placement and tutorial completion. Joining through RewardsUI automatically claims 50 Gems and a Rare Crate once membership is confirmed.

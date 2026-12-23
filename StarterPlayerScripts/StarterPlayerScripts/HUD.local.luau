@@ -14,6 +14,14 @@ gui.Name = "HUD"
 gui.ResetOnSpawn = false
 gui.Parent = player:WaitForChild("PlayerGui")
 
+local padTag=Instance.new("BillboardGui")
+padTag.Name="PadEarnings"
+padTag.Size=UDim2.fromScale(5.6,1.42)
+padTag.StudsOffset=Vector3.new(0,4.22,0)
+padTag.MaxDistance=80
+padTag.Enabled=false
+padTag.Parent=gui
+
 do
 	local marker = Instance.new("BillboardGui")
 	marker.Name = "YourBase"
@@ -38,13 +46,15 @@ do
 		local plot = index and world and world:FindFirstChild("Plot"..index)
 		marker.Adornee = plot and plot:FindFirstChild("Floor") or nil
 		marker.Enabled = marker.Adornee ~= nil
+		padTag.Adornee=plot and plot:FindFirstChild("CollectPad") or nil
 	end
 	player:GetAttributeChangedSignal("PlotIndex"):Connect(update)
 	update()
 	task.spawn(function()
 		while gui.Parent do
 			task.wait(1)
-			if not marker.Adornee or not marker.Adornee:IsDescendantOf(workspace) then update() end
+			if not marker.Adornee or not marker.Adornee:IsDescendantOf(workspace)
+				or not padTag.Adornee or not padTag.Adornee:IsDescendantOf(workspace) then update() end
 		end
 	end)
 end
@@ -139,44 +149,52 @@ end
 local cashText = box(-134, Color3.fromRGB(110, 235, 120), "$")
 local gemsText = box(-98, Color3.fromRGB(110, 190, 255), "\u{25C6}")
 
--- Uncollected pad income stays separate from the wallet.
+-- Keep pad earnings over the owner's COLLECT CASH label, including when
+-- the base streams out and back in. The wallet only shows collected cash.
 do
 	local cash=cashText.Parent
+	local cashScale=Instance.new("UIScale",cash)
+	local gemsScale=Instance.new("UIScale",gemsText.Parent)
+	local function layout()
+		local k=math.clamp((gui.AbsoluteSize.Y*.5-82)/72,.55,1)
+		cashScale.Scale=k
+		gemsScale.Scale=k
+		cash.Position=UDim2.new(0,10,.5,-82-52*k)
+		gemsText.Parent.Position=UDim2.new(0,10,.5,-82-16*k)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(layout) end)
+	layout()
+
 	local ready=Instance.new("TextLabel")
-	ready.Name="Uncollected"
+	ready.Name="Amount"
 	ready.AnchorPoint=Vector2.new(.5,.5)
-	ready.Position=UDim2.new(.5,0,1,13)
-	ready.Size=UDim2.new(1,0,0,22)
-	ready.BackgroundColor3=Color3.fromRGB(44,34,26)
-	ready.TextColor3=Color3.fromRGB(255,221,104)
-	ready.Font=Enum.Font.GothamBold
+	ready.Position=UDim2.fromScale(.5,.5)
+	ready.Size=UDim2.fromScale(.96,.92)
+	ready.BackgroundColor3=Color3.fromRGB(21,27,42)
+	ready.BackgroundTransparency=.08
+	ready.TextColor3=Color3.fromRGB(255,230,92)
+	ready.Font=Enum.Font.FredokaOne
 	ready.TextScaled=true
-	Instance.new("UITextSizeConstraint",ready).MaxTextSize=14
-	Instance.new("UICorner",ready).CornerRadius=UDim.new(0,7)
-	ready.Parent=cash
+	ready.Parent=padTag
+	Instance.new("UICorner",ready).CornerRadius=UDim.new(.34,0)
+	local outline=Instance.new("UIStroke",ready)
+	outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+	outline.Color=Color3.fromRGB(255,193,35)
+	outline.Thickness=2
 	local scale=Instance.new("UIScale",ready)
 	local bounce=game:GetService("TweenService"):Create(scale,TweenInfo.new(.32,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1})
 	local previous=0
 	local function update()
 		local n=player:GetAttribute("UncollectedCash") or 0
-		ready.Visible=n>0
-		ready.Text="Collect $"..short(n)
-		-- Compress the two counters together on short landscape screens.
-		local k=math.clamp((gui.AbsoluteSize.Y*.5-82)/96,.55,1)
-		cash.UIScale.Scale=k
-		gemsText.Parent.UIScale.Scale=k
-		cash.Position=UDim2.new(0,10,.5,-82-(n>0 and 76 or 52)*k)
-		gemsText.Parent.Position=UDim2.new(0,10,.5,-82-16*k)
-		if n>previous then
+		padTag.Enabled=n>0
+		ready.Text="$"..short(n)
+		if padTag.Enabled and n>previous then
 			bounce:Cancel()
 			scale.Scale=.91
 			bounce:Play()
 		end
 		previous=n
 	end
-	Instance.new("UIScale",cash)
-	Instance.new("UIScale",gemsText.Parent)
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() task.defer(update) end)
 	player:GetAttributeChangedSignal("UncollectedCash"):Connect(update)
 	update()
 end

@@ -121,6 +121,21 @@ function B:cut(cf, w, crownH, pavH, color, mat, props)
 	self:pyramid(cf * ANG(math.pi, 0, 0), w, pavH, color, mat, props)
 end
 
+-- Flat triangle between three points, built from two thin wedges
+function B:tri(p1, p2, p3, color, mat, props)
+	local ab, ac, bc = p2 - p1, p3 - p1, p3 - p2
+	local d1, d2, d3 = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	-- the longest side goes between p2 and p3
+	if d1 > d2 and d1 > d3 then p1, p3 = p3, p1 elseif d2 > d3 and d2 > d1 then p1, p2 = p2, p1 end
+	ab, ac, bc = p2 - p1, p3 - p1, p3 - p2
+	local right = ac:Cross(ab).Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	self:part("Wedge", V(0.026, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((p1 + p2) / 2, right, up, back), color, mat, props)
+	self:part("Wedge", V(0.026, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((p1 + p3) / 2, -right, up, -back), color, mat, props)
+end
+
 -- Lumpy rock: one main block plus a few smaller blocks. Returns the main block's frame and size (for specks)
 function B:chunk(cf, size, color, mat, lumps, props, noTurn)
 	local mainCF = noTurn and cf or cf * ANG(0, DEG(self:r(-20, 20)), 0)
@@ -290,6 +305,26 @@ MODELS.NorthStar=function(b,c)
 	b:star(ANG(0,0,DEG(45)),4,.34,.175,.1,WHITE,M.Neon)
 	b:star(CF(0,0,-.06),4,.57,.2,.12,c,M.Metal)
 	b:part("Ball",V(.25,.25,.25),CF(0,0,-.15),WHITE,M.Neon)
+end
+
+-- Small gem lying around the map: an eight-sided cut with a flat top and a sharp point.
+MODELS.GroundGem = function(b, c)
+	local shine = { Reflectance = 0.08 }
+	local deep = rgb(28, 150, 255)
+	local function ring(i, r, y)
+		local a = i * math.pi / 4
+		return V(math.cos(a) * r, y, math.sin(a) * r)
+	end
+	for i = 0, 7 do
+		local even = i % 2 == 0
+		local t1, t2 = ring(i, 0.27, 0.38), ring(i + 1, 0.27, 0.38)
+		local g1, g2 = ring(i, 0.47, 0.14), ring(i + 1, 0.47, 0.14)
+		local side = c:Lerp(WHITE, even and 0.35 or 0.12)
+		b:tri(V(0, 0.38, 0), t1, t2, c:Lerp(WHITE, 0.6), M.Glass, shine)
+		b:tri(t1, g1, g2, side, M.Glass, shine)
+		b:tri(t1, g2, t2, side, M.Glass, shine)
+		b:tri(g1, g2, V(0, -0.48, 0), c:Lerp(deep, even and 0.55 or 1), M.Glass, shine)
+	end
 end
 
 -- COMMON CRATE ------------------------------------------------------

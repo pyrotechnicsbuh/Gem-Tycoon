@@ -88,6 +88,7 @@ local open=btn(gui,"Open",10,0,132,30,RED,"ADMIN",function() frame.Visible=true 
 open.AnchorPoint=Vector2.new(0,.5)
 open.Position=UDim2.new(0,10,.5,118)
 open.Font=Enum.Font.GothamBlack
+require(script.Parent:WaitForChild("MenuStyle")).hudButton(open,"Admin")
 local heading=label(frame,22,10,205,42,"ADMIN PANEL",WHITE,22)
 heading.Font=Enum.Font.GothamBlack
 btn(frame,"Close",858,14,36,34,RED,"X",function() frame.Visible=false end)

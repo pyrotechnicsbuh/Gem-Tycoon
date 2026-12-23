@@ -103,15 +103,22 @@ do
 	local more=button:Clone()
 	more.Name="QuickMenu"
 	more.Parent=gui
+	-- Style after cloning so every button gets its own icon and listeners.
+	local M=require(script.Parent:WaitForChild("MenuStyle"))
+	M.hudButton(button,"Music")
+	M.hudButton(friends,"Friends")
+	M.hudButton(auto,"AutoOpen")
+	M.hudButton(more,"More")
 	local expanded=false
 	local rewards=player.PlayerGui:WaitForChild("RewardsUI"):WaitForChild("OpenRewards")
 	local function layout()
-		local compact=gui.AbsoluteSize.Y<470 or gui.AbsoluteSize.X<600
+		local compact=gui.AbsoluteSize.Y<520 or gui.AbsoluteSize.X<600
 		if not compact or menu.Visible then expanded=false end
 		more.Visible=compact and not menu.Visible
-		more.Position=UDim2.new(0,12,.5,91)
-		more.Size=UDim2.fromOffset(130,42)
-		more.Text=expanded and "Close" or (rewards.Text:find("1") and "More  •  1" or "More")
+		more.Position=UDim2.new(0,10,.5,93)
+		more.Size=UDim2.fromOffset(132,42)
+		local count=rewards.Text:match("•%s*(%d+)")
+		more.Text=expanded and "Close" or (count and "More  •  "..count or "More")
 		local on=player:GetAttribute("AutoOpenOn")
 		auto.Visible=on~=nil
 		auto.Text=on and "Auto Open: ON" or "Auto Open: OFF"
@@ -123,7 +130,7 @@ do
 			local item=screen and screen:FindFirstChild(entry[2])
 			if item then table.insert(group,item) end
 		end
-		local step=math.clamp(math.floor((gui.AbsoluteSize.Y*.5-78)/#group),18,36)
+		local step=math.clamp(math.floor((gui.AbsoluteSize.Y*.5-78)/#group),36,41)
 		for i,item in ipairs(group) do
 			if item.Parent==gui then
 				item.Visible=not menu.Visible and (not compact or expanded)
@@ -132,12 +139,12 @@ do
 			end
 			item.AnchorPoint=Vector2.new(0,.5)
 			item.Position=UDim2.new(0,10,.5,72+(i-.5)*step)
-			item.Size=UDim2.fromOffset(132,step-4)
+			item.Size=UDim2.fromOffset(132,step-7)
 			item.TextSize=math.min(15,step-6)
 			if compact then
-				local pitch=math.clamp(math.floor((gui.AbsoluteSize.Y-46)/#group),36,46)
+				local pitch=math.clamp(math.floor((gui.AbsoluteSize.Y-46)/#group),40,49)
 				item.Position=UDim2.new(0,152,.5,(i-(#group+1)/2)*pitch-18)
-				item.Size=UDim2.fromOffset(math.min(142,gui.AbsoluteSize.X-160),pitch-4)
+				item.Size=UDim2.fromOffset(math.min(142,gui.AbsoluteSize.X-160),pitch-7)
 				item.TextSize=15
 			end
 		end
