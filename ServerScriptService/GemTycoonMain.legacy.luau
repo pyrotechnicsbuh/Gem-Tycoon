@@ -3073,6 +3073,7 @@ local function updateBench(plot, i)
 			require(script.Parent.GemModels).ApplyCrate(crateVisual, RARITIES[state.Rarity]) -- same model as everywhere else
 			plot.BenchCrates[i] = crateVisual
 		end
+		crateVisual:SetAttribute("EndsAt",state.EndsAt) -- lets the owner's screen rattle it on time
 	elseif crateVisual then
 		crateVisual:Destroy()
 		plot.BenchCrates[i] = nil
@@ -3909,6 +3910,15 @@ local function onBench(plot, i, player, auto)
 		}
 		Social.Onboard(player,3)
 		updateBench(plot, i)
+		do -- turn READY the moment the timer ends, not on the next one-second check
+			local placed=plot.Benches[i]
+			local wait=placed.EndsAt-DateTime.now().UnixTimestampMillis/1000
+			if wait<60 then
+				task.delay(math.max(0,wait)+.03,function()
+					if plot.Benches[i]==placed and plot.Owner==player then updateBench(plot,i) end
+				end)
+			end
+		end
 		if carry.FromPlot then
 			refreshSign(carry.FromPlot)
 			Social.TellVictim(carry, player.DisplayName .. " stole your " .. Social.LootName(carry) .. "!")
@@ -3931,6 +3941,7 @@ local function onBench(plot, i, player, auto)
 		local crate = plot.BenchCrates[i]
 		if crate then
 			local home = crate.CFrame
+			crate:SetAttribute("Opening",true)
 			if not auto then shopEvent:FireClient(player, "CrateOpening", { Crate = crate, Rarity = state.Rarity, First = (profile[player] and profile[player].Unboxed or 0) < 3 }) end
 			for k = 1, 11 do -- harder and harder
 				local tilt = (k % 2 == 0 and 1 or -1) * (3 + k * 1.3)
@@ -3962,6 +3973,7 @@ local function onBench(plot, i, player, auto)
 		local slot = firstFreeStand(plot)
 		if not slot and not backpackRoom(player) then
 			state.Opening = nil
+			if crate and crate.Parent then crate:SetAttribute("Opening",nil) end
 			return
 		end
 
@@ -4033,7 +4045,7 @@ local function onBench(plot, i, player, auto)
 			end)
 			shopEvent:FireClient(player, "UnboxReel", { RevealToken = token, Rarity = RARITIES[poolTier].Page, Name = d.DisplayName or gem.Id,
 				Mutation = gem.Mutation, Color = d.Color:ToHex(), Secret = d.Secret, Tier = d.Tier, Income = gemIncome(gem),
-				Model = Social.GemParts(gem) })
+				Model = Social.GemParts(gem), First = (prof.Unboxed or 0) == 0 })
 		end
 		if slot then
 			plot.StandGems[slot] = gem
@@ -4402,7 +4414,7 @@ local function buildPlot(index)
 		plot.BenchParts[i] = bench
 		plot.BenchLabels[i] = addLabel(bench, "", 200, 50, 7.5) -- high enough to clear the crate on top
 
-		local own = prompt(bench, "Place crate", 0.3, "Owner")
+		local own = prompt(bench, "Place crate", 0.2, "Owner")
 		local steal = prompt(bench, "Steal crate", STEAL_HOLD, "Others")
 		steal.MaxActivationDistance = 12 -- reachable from anywhere around the workbench, even standing on it
 		local paid = prompt(bench, "Instant Steal (" .. STEAL_CRATE_PRICE .. " R$)", 0.5, "Others")
@@ -5742,7 +5754,7 @@ local function spawnCrateAt(rarity, position, free, manualDrop, hiddenDrop, rewa
 		tag.TextColor3 = Color3.fromRGB(110, 255, 120)
 	end
 
-	local pickup = makePrompt(crate, price > 0 and ("Buy $" .. formatNumber(price)) or "Pick up", 0.5)
+	local pickup = makePrompt(crate, price > 0 and ("Buy $" .. formatNumber(price)) or "Pick up", price > 0 and 0.5 or 0.2)
 	pickup.ObjectText = SNOW.CrateName(r)
 	pickup.Triggered:Connect(function(player)
 		if carrying[player] or crate:GetAttribute("Taken") then return end

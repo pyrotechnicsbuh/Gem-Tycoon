@@ -153,6 +153,7 @@ local gemsText = box(-98, Color3.fromRGB(110, 190, 255), "\u{25C6}")
 -- the base streams out and back in. The wallet only shows collected cash.
 do
 	local cash=cashText.Parent
+	cash.Name="CashBox" -- collected coins fly here (Juice)
 	local cashScale=Instance.new("UIScale",cash)
 	local gemsScale=Instance.new("UIScale",gemsText.Parent)
 	local function layout()
