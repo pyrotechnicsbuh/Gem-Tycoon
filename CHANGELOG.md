@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The crate loop now answers the moment you press: grabbing, placing and opening have sounds, sparks, a small camera kick and vibration where supported. Free crates and workbenches need a shorter hold.
+- Crates drop onto the workbench, rattle through a 3-2-1 and hop when ready. READY now appears exactly when the timer ends.
+- Opened gems fly to their stand, and collected cash pours into your wallet as coins.
+- A new player's first run gets big moments: a full-screen "YOUR FIRST GEM!" and "FIRST PAYDAY!".
+
 - Rebuilt crate opening. The camera glides to your crate, it shakes harder and harder, the reel shows real 3D gems, and the gem pops out while its income counts up.
 - Legendary, Exotic and Secret gems stop on "???" and get a full-screen reveal with a SKIP button. Secrets also send a beam of light into the sky for the whole server.
 - Chat announcements, titles and mutation messages now wait until the opener has seen the gem.

@@ -376,7 +376,7 @@ local function cinematic(data, show, onReveal)
 		Text = "", TextScaled = true, TextColor3 = Color3.fromRGB(126, 238, 138), ZIndex = 10 }, screen)
 	make("UIStroke", { Color = INK, Thickness = 2.5 }, income)
 	countUp(income, data.Income, 0.9)
-	if data.Odds then
+	if data.Odds and data.Odds < 0.1 then -- only worth showing when it's rare
 		label({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.868), Size = UDim2.fromScale(0.6, 0.038),
 			Text = oneIn(data.Odds) .. " BASE ODDS", TextScaled = true, TextColor3 = Color3.fromRGB(200, 195, 215), Font = Enum.Font.GothamBold,
 			ZIndex = 10 }, screen)

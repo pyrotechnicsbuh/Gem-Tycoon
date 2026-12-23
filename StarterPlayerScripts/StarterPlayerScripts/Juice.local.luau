@@ -109,7 +109,7 @@ end
 -- words that pop out of a spot in the world and float up
 local function floatText(position, text, color, seconds)
 	local p = ghost({ Name = "JuiceText", Size = Vector3.one * 0.1, Transparency = 1, Position = position })
-	local b = make("BillboardGui", { Size = UDim2.fromScale(9, 2.2), AlwaysOnTop = true, MaxDistance = 120, Adornee = p }, p)
+	local b = make("BillboardGui", { Size = UDim2.fromScale(9, 2.2), LightInfluence = 0, StudsOffset = Vector3.new(0, 0, 3), MaxDistance = 120, Adornee = p }, p)
 	local t = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = color, Text = text }, b)
 	local line = make("UIStroke", { Color = INK, Thickness = 3 }, t)
@@ -274,7 +274,7 @@ RunService.Heartbeat:Connect(function()
 			if second ~= b.Count and second <= 3 then
 				b.Count = second
 				sound("switch.wav", 1 + force * 0.8, 0.45)
-				if rookie then floatText(b.Home.Position + Vector3.new(0, 3, 0), tostring(second), GOLD, 0.9) end
+				if rookie then floatText(b.Home.Position + Vector3.new(0, -0.6, 0), tostring(second), GOLD, 0.9) end
 			end
 			if not calm() then
 				local a = math.rad(2 + force * 7)
@@ -289,7 +289,7 @@ RunService.Heartbeat:Connect(function()
 					task.delay(0.09, sound, PING, 1.9, 0.6)
 					burst(b.Home.Position, GOLD, 14, 14)
 					buzz("UINotification")
-					if rookie then floatText(b.Home.Position + Vector3.new(0, 3.5, 0), "OPEN ME!", GREEN, 1.6) end
+					if rookie then floatText(b.Home.Position + Vector3.new(0, -0.4, 0), "OPEN ME!", GREEN, 1.6) end
 				end
 			end
 			-- a little hop every now and then: come open me
@@ -351,7 +351,7 @@ local function landGem(display)
 			shockwave(to - Vector3.new(0, 2, 0), color:Lerp(WHITE, 0.3), 12)
 			punch(4)
 			buzz("UINotification")
-			if rookie then floatText(to + Vector3.new(0, 3.5, 0), "IT'S EARNING!", GREEN, 1.8) end
+			if rookie then floatText(to + Vector3.new(0, 6, 0), "IT'S EARNING!", GREEN, 1.8) end
 		end
 	end)
 	late:Disconnect()
@@ -371,7 +371,7 @@ local function payday(amount)
 	local first = rookie
 	rookie = false
 	shockwave(pad.Position + Vector3.new(0, 0.4, 0), GOLD, 14)
-	floatText(pad.Position + Vector3.new(0, 4, 0), "+$" .. short(amount), GREEN, 1.5)
+	if not first then floatText(pad.Position + Vector3.new(0, 6, 0), "+$" .. short(amount), GREEN, 1.5) end
 	buzz("UINotification")
 	punch(first and 8 or 3, 0.5)
 	if first then
