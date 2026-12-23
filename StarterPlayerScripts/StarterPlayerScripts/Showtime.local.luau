@@ -24,7 +24,6 @@ local WHITE = Color3.new(1, 1, 1)
 local GOLD = Color3.fromRGB(255, 205, 70)
 local RED = Color3.fromRGB(255, 60, 60)
 local GREEN = Color3.fromRGB(110, 235, 130)
-local PING = "rbxasset://sounds/electronicpingshort.wav"
 
 local function calm()
 	local ok, reduced = pcall(function() return GuiService.ReducedMotionEnabled end)
@@ -42,11 +41,7 @@ local function tween(o, seconds, goal, style, direction)
 	t:Play()
 	return t
 end
-local function sound(speed, volume)
-	local s = make("Sound", { SoundId = PING, PlaybackSpeed = speed, Volume = volume or 0.6 }, SoundService)
-	s:Play()
-	Debris:AddItem(s, 4)
-end
+local sound = require(ReplicatedStorage:WaitForChild("GameSounds")).play
 local function rootOf(who)
 	local character = who and who.Character
 	return character and character:FindFirstChild("HumanoidRootPart")
@@ -116,7 +111,7 @@ local function intro()
 			title.Text = shot[1]
 			pop.Scale = 0.6
 			tween(pop, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-			sound(({ 1, 1.26, 1.5 })[i], 0.6)
+			sound("Note", ({ 1, 1.26, 1.5 })[i], 0.6)
 			local start = os.clock()
 			while not skipped and os.clock() - start < shot[2] do
 				camera.CFrame = shot[3]:Lerp(shot[4], TweenService:GetValue((os.clock() - start) / shot[2], Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
@@ -168,8 +163,7 @@ do
 		local line = make("UIStroke", { Color = INK, Thickness = 5 }, t)
 		local scale = make("UIScale", { Scale = calm() and 1 or 2.4 }, t)
 		tween(scale, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
-		sound(good and 1.5 or 0.55, 0.9)
-		task.delay(0.12, sound, good and 2 or 0.4, 0.9)
+		sound(good and "Ready" or "Lose", 1, 0.8)
 		task.delay(1.3, function()
 			tween(t, 0.35, { TextTransparency = 1 })
 			tween(line, 0.35, { Transparency = 1 })
@@ -290,7 +284,7 @@ do
 		if lastGoal and (lastGoal ~= goal or (done and (lastNow or 0) < max)) then
 			scale.Scale = 1.15 -- goal reached, or a new one
 			tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-			sound(1.5, 0.4)
+			sound("Ready", 1, 0.45)
 		end
 		lastGoal, lastNow = goal, now
 	end

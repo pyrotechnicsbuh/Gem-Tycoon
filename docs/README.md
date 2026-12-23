@@ -1,6 +1,6 @@
 # Steal a Gem! · Developer guide
 
-The Studio baseline covers 35 scripts across three sync roots. Keep a separate place backup for the map, instance properties and assets. After adding or renaming scripts, verify the paths in Studio and update tests/scripts.json. Script Sync can propagate changes and deletions in both directions. Disconnect it before restoring historical files into the working tree.
+The Studio baseline covers 36 scripts across three sync roots. Keep a separate place backup for the map, instance properties and assets. After adding or renaming scripts, verify the paths in Studio and update tests/scripts.json. Script Sync can propagate changes and deletions in both directions. Disconnect it before restoring historical files into the working tree.
 
 ## Working locally
 

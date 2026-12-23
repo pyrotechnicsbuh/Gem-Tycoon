@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local GuiService = game:GetService("GuiService")
 local Debris = game:GetService("Debris")
 local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local world = workspace:WaitForChild("GemTycoon")
@@ -23,7 +24,7 @@ local VIEW = 260 -- studs: no effects for crates further away than this
 local rank = {}
 do
 	local ok, catalog = pcall(function()
-		return HttpService:JSONDecode(game:GetService("ReplicatedStorage"):WaitForChild("GemCatalog").Value)
+		return HttpService:JSONDecode(ReplicatedStorage:WaitForChild("GemCatalog").Value)
 	end)
 	local ranks = { Common = 0, Uncommon = 1, Rare = 2, Epic = 3 }
 	for _, c in ipairs(ok and catalog.Crates or {}) do
@@ -54,12 +55,7 @@ local function flat(position, size, color, transparency)
 	return ghost({ Name = "DropRing", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = color, Transparency = transparency,
 		Size = Vector3.new(0.12, size, size), CFrame = CFrame.new(position + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2) })
 end
-local function sound(part, file, speed, volume, reach)
-	local s = make("Sound", { SoundId = "rbxasset://sounds/" .. file, PlaybackSpeed = speed, Volume = volume, RollOffMode = Enum.RollOffMode.InverseTapered,
-		RollOffMinDistance = 12, RollOffMaxDistance = reach }, part)
-	s:Play()
-	return s
-end
+local play = require(ReplicatedStorage:WaitForChild("GameSounds")).play
 
 local shaking = false
 local function shake(strength)
@@ -87,9 +83,7 @@ end
 local function impact(crate, ground, color, level)
 	local base = ghost({ Name = "DropImpact", Size = Vector3.one, Transparency = 1, Position = ground + Vector3.new(0, 0.6, 0) })
 	Debris:AddItem(base, 3)
-	sound(base, "collide.wav", 0.75 - level * 0.05, 0.7, 150)
-	sound(base, "Kerplunk.wav", 0.6, 0.5, 120)
-	if level >= 3 then sound(base, "impact_explosion_03.mp3", 1.25, 0.35 + level * 0.05, 220) end
+	play(level >= 2 and "LandBig" or "Land", 0.95 + math.random() * 0.1, 0.55 + level * 0.05, base, 110 + level * 25)
 	local few = calm()
 	local dust = make("ParticleEmitter", { Texture = "rbxasset://textures/particles/smoke_main.dds", Rate = 0, Color = ColorSequence.new(Color3.fromRGB(225, 215, 195)),
 		Speed = NumberRange.new(9, 17), SpreadAngle = Vector2.new(85, 85), EmissionDirection = Enum.NormalId.Top, Drag = 5, Lifetime = NumberRange.new(0.5, 0.9),
@@ -160,8 +154,7 @@ local function watch(crate)
 		Speed = NumberRange.new(1, 4), SpreadAngle = Vector2.new(180, 180), Lifetime = NumberRange.new(0.4, 0.8),
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7 + level * 0.12), NumberSequenceKeypoint.new(1, 0) }) }, crate))
 	keep(make("PointLight", { Color = color, Range = 16 + level * 4, Brightness = 2 }, crate))
-	local whistle = keep(sound(crate, "swoosh.wav", 0.55, 0.5, 110))
-	whistle.Looped = level >= 2
+	keep(play("Fall", 1, 0.4, crate, 90))
 
 	-- landing target
 	local target = keep(flat(ground, 13 + level * 3, color, 0.62))

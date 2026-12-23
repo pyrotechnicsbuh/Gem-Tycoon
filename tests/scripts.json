@@ -1,5 +1,6 @@
 [
   "ReplicatedStorage/BaseDecor.luau",
+  "ReplicatedStorage/GameSounds.luau",
   "ReplicatedStorage/MarketRange.luau",
   "ReplicatedStorage/RobuxStore.luau",
   "ServerScriptService/AdminGiftMailbox.luau",

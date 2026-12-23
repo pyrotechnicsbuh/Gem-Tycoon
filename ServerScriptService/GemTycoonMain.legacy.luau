@@ -3346,14 +3346,17 @@ end
 -- SOUNDS, SLOWS, QUESTS, COLLECTION, DAILY STREAK (used by systems below)
 ------------------------------------------------------------------
 local SOUNDS = {
-	Collect = "rbxasset://sounds/electronicpingshort.wav",
-	Unbox = "rbxasset://sounds/electronicpingshort.wav",
-	Click = "rbxasset://sounds/button.wav",
+	-- names from ReplicatedStorage.GameSounds
+	Collect = "Coin",
+	Unbox = "Open",
+	Click = "Tick",
 	Swing = "rbxasset://sounds/swordslash.wav",
 }
 
 local function playSound(part, soundId, volume, pitch)
 	if not part or not part.Parent then return end
+	local own = require(ReplicatedStorage:WaitForChild("GameSounds"))
+	if own.Names[soundId] then own.play(soundId, pitch, volume, part, 90) return end
 	local sound = Instance.new("Sound")
 	sound.SoundId = soundId
 	sound.Volume = volume or 0.6
@@ -3963,7 +3966,7 @@ local function onBench(plot, i, player, auto)
 			burst.Rate = 0
 			burst.Parent = burstPart
 			burst:Emit(40)
-			playSound(burstPart, SOUNDS.Unbox, 0.8, 0.8)
+			playSound(burstPart, SOUNDS.Unbox, 0.8)
 			game:GetService("Debris"):AddItem(burstPart, 2)
 		end
 		task.wait(0.1)
@@ -4389,7 +4392,7 @@ local function buildPlot(index)
 				Social.RecordSale(player,gem)
 				cash.Value += earned
 				questProgress(player, "Sell")
-				playSound(plot.StandParts[i], SOUNDS.Collect, 0.5, 1.2)
+				playSound(plot.StandParts[i], SOUNDS.Collect, 0.5)
 				plot.StandGems[i] = nil
 				showStandGem(plot, i)
 				refreshSign(plot)
@@ -5961,7 +5964,7 @@ do
 			box:Destroy()
 			task.delay(20,spawnSlot,gem)
 			if not root.Parent then return end
-			playSound(root,SOUNDS.Collect,.45,gem and 1.65 or 1.4)
+			playSound(root,SOUNDS.Collect,.45,gem and 1.25 or 1)
 			local text=addLabel(root,reward,150,38,3)
 			text.TextColor3=color
 			local tag=text.Parent
@@ -7691,7 +7694,7 @@ end
 -- Price = Cash option (with a shared cooldown). RobuxPrice + ProductId = Robux option
 -- (hidden until the Developer Product ID is set; Robux skips the cooldown).
 local SUMMONS = {
-	{ Id = "CrateRain", Name = "Crate Rain", RobuxPrice = 99, ProductId = 0 },  -- Robux only: 25 free crates pour into the plaza
+	{ Id = "CrateRain", Name = "Crate Rain", RobuxPrice = 99, ProductId = 0 },  -- Robux only: 25 half-price crates fall all over the island
 	-- Events (Blood Moon included) can't be bought. They only start on the normal event timer.
 	-- Paid boosts apply to everyone in this server for 30 minutes.
 	{ Id = "ServerLuck", Name = "Server Luck x2", RobuxPrice = 49, ProductId = 3744907281 },
@@ -7744,13 +7747,12 @@ function SNOW.RainTier(draw)
 	return 1
 end
 local function startCrateRain()
-	announceEvent:FireAllClients("", "Crate Rain! Crates are pouring into the plaza!", "CrateRain")
+	announceEvent:FireAllClients("", "Crate Rain! Crates are falling all over the island!", "CrateRain")
 	task.spawn(function()
 		for _ = 1, 25 do
-			local angle = math.random() * math.pi * 2
-			local distance = 10 + math.random() * 50
 			local tier=SNOW.RainTier(math.random())
-			local crate=spawnCrateAt(tier, Vector3.new(math.cos(angle)*distance,80,math.sin(angle)*distance),.5,false,SNOW.HiddenDrop(tier))
+			-- anywhere open on the island, never on a base
+			local crate=spawnCrateAt(tier, randomCratePosition(),.5,false,SNOW.HiddenDrop(tier))
 			crate:SetAttribute("RainDrop",true)
 			task.wait(1)
 		end
