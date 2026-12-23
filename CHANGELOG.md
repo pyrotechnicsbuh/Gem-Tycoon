@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Crate Rain now covers the whole island instead of the plaza, and never lands on a base.
-- Crate, gem and coin sounds go through one shared sound list. Landing crates no longer explode; they thud. The list is ready for the game's own sound file and uses soft built-in sounds until its asset ID is set.
+- Crate, gem and coin sounds go through one shared sound list. Landing crates no longer explode; they thud. The game now has its own 16 effects in one uploaded file (source in assets/audio), with soft built-in sounds as a backup if it fails to load.
 
 - Crates now fall like comets: slower, with a glowing trail and a target on the ground, then a thud, dust and sparks. Rare or better crates keep a beam of light until someone takes them.
 

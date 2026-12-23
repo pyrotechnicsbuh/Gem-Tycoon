@@ -8,7 +8,7 @@
 ]]
 local GameSounds = {}
 
-local SHEET = 0
+local SHEET = 110929690307065
 local REGIONS = {
 	Grab = { 0.15, 0.6 },      -- pick up a crate
 	Place = { 0.85, 1.49 },    -- set it on the workbench
