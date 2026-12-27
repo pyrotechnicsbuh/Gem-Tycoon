@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New players get one guaranteed Legendary-tier gem with the full reveal (unpaid crates only, crate 2 to 5).
+- One-time goal: open 3 more crates after the first 2 for a free Epic crate that opens in 10 seconds.
 - Crate Rain now covers the whole island instead of the plaza, and never lands on a base.
 - Crate, gem and coin sounds go through one shared sound list. Landing crates no longer explode; they thud. The game now has its own 16 effects in one uploaded file (source in assets/audio), with soft built-in sounds as a backup if it fails to load.
 
