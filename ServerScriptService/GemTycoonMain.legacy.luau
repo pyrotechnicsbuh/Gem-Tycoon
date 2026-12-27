@@ -1067,6 +1067,19 @@ local function rollGem(rarity, luck, mutationMult, extraChances, secretMult, bon
 	end
 	return SNOW.WithMutations(id,mutationMult,extraChances)
 end
+-- New players get one guaranteed Legendary-tier gem (full-screen reveal) on crate 2 to 5.
+-- Callers only use this for unpaid crates, so the odds shown for bought crates stay exact.
+function SNOW.StarterRare(prof,tier)
+	local opened=prof.Unboxed or 0
+	if prof.StarterRare or opened<1 or opened>=5 or tier>4 then return nil end
+	for _,id in ipairs(REGULAR_BY_CRATE[tier]) do
+		if GEMS[id].Tier=="Legendary" then
+			prof.StarterRare=true
+			return id
+		end
+	end
+	return nil
+end
 function SNOW.WithMutations(id,mutationMult,extraChances)
 	-- Each mutation rolls on its own, so a gem can get several.
 	-- They're stored as one string, e.g. "Golden Bloody".
@@ -4001,7 +4014,13 @@ local function onBench(plot, i, player, auto)
 			end
 			local chances=eventMutationChances(state.Rarity) or {}
 			if prof.Boosts and (prof.Boosts.Clover or 0)>os.time() then chances.Lucky=.1 end
-			gem=rollGem(poolTier,luckFor(player),mutationMultFor(player),next(chances) and chances or nil,nil,Social.IndexBonus(player,poolTier))
+			local extra=next(chances) and chances or nil
+			local early=not state.RewardPaid and not RARITIES[state.Rarity].Golden and SNOW.StarterRare(prof,poolTier)
+			if early then
+				gem=SNOW.WithMutations(early,mutationMultFor(player),extra)
+			else
+				gem=rollGem(poolTier,luckFor(player),mutationMultFor(player),extra,nil,Social.IndexBonus(player,poolTier))
+			end
 		end
 		-- Your very first gem is always at least Shiny
 		if (prof.Unboxed or 0)==0 and not ticket and not gem.Mutation then gem.Mutation="Shiny" end
@@ -4065,7 +4084,15 @@ local function onBench(plot, i, player, auto)
 		Social.CountOpening()
 		questProgress(player, "Unbox")
 		local prof = profile[player]
-		if prof then prof.Unboxed = (prof.Unboxed or 0) + 1 end
+		if prof then
+			prof.Unboxed = (prof.Unboxed or 0) + 1
+			-- One time: the 5th crate ever opened earns a free Epic crate that opens in 10 seconds
+			if prof.Unboxed == 5 and not prof.StarterEpic then
+				prof.StarterEpic = true
+				table.insert(prof.PendingCrates, 1, { Rarity = 4, Seconds = 10 })
+				tell("FREE EPIC CRATE! It lands on your next free workbench")
+			end
+		end
 		if titleHooks.onBigAction then
 			titleHooks.onBigAction(player, state.Rarity == BLOOD_TIER and "BloodCrate" or state.Rarity == SNOW.Tier and "SnowCrate"
 				or state.Rarity == SNOW.HN.Tier and "HighNoonCrate" or "Unbox")
